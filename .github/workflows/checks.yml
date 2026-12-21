@@ -1,10 +1,13 @@
 name: Checks
 
-# Fast analyze + test on every push and pull request, so a broken change
-# shows up right away instead of at the next [build]. [build] pushes skip
-# this workflow: Build Flutter App runs the same checks before building.
+# Fast analyze + test on pushes to main and on pull requests (other
+# branches are checked through their PR), so a broken change shows up right
+# away instead of at the next [build]. [build] pushes to main skip this
+# workflow: Build Flutter App runs the same checks before building.
 on:
   push:
+    branches:
+      - main
   pull_request:
 
 permissions:

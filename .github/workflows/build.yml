@@ -9,8 +9,12 @@ on:
 permissions:
   contents: read
 
+# Build runs ([build] pushes, manual runs) share one group on every ref, so
+# a newer build replaces an older one and two builds can never compute the
+# same build number. Plain pushes only run the skip check, in a group of
+# their own: they can no longer cancel a running build.
 concurrency:
-  group: flutter-build-${{ github.ref }}
+  group: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')) && 'flutter-build' || format('flutter-skip-{0}', github.ref) }}
   cancel-in-progress: true
 
 jobs:
@@ -365,9 +369,10 @@ jobs:
             echo "## Changes"
             echo
             if [[ -n "$PREVIOUS" ]]; then
-              gh api "repos/$GITHUB_REPOSITORY/compare/$PREVIOUS...$GITHUB_SHA" \
+              gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$PREVIOUS...$GITHUB_SHA?per_page=100" \
                 --jq '.commits[].commit.message | split("\n")[0]' \
-                | tac | sed -e 's/^\[build\] *//' -e 's/^/- /'
+                | tac | sed -e 's/^\[build\] *//' -e 's/^/- /' \
+                || echo "- (commit list unavailable; see the full changelog below)"
             else
               echo "- First versioned build"
             fi
@@ -378,6 +383,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           body_path: release-notes.md
+          # Tag the commit that was built, not whatever main is at now.
+          target_commitish: ${{ github.sha }}
           tag_name: build-${{ needs.check.outputs.build_number }}
           name: VSL School ${{ needs.check.outputs.version }} (${{ needs.check.outputs.build_number }})
           generate_release_notes: true

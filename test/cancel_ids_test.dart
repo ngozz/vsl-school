@@ -38,6 +38,20 @@ void main() {
       expect(ids.toSet(), {'Old.mp4#7', 'C.mp4#4', 'D.mp4#6'});
     });
 
+    test('the late pass stops what registered after the cancel, nothing new',
+        () {
+      // The cancel's wait gave up while a flush was still registering A#1
+      // and B#2, and the reschedule of killed tasks brought back Old#3 (not
+      // claimed after the cancel). Meanwhile the user started A#10 and C#9.
+      final ids = nativeCancelIds(
+        collected: ['A.mp4#1', 'B.mp4#2'],
+        native: [_t('A', 1), _t('B', 2), _t('Old', 3), _t('A', 10), _t('C', 9)],
+        current: {'A': 'A.mp4#10', 'C': 'C.mp4#9'},
+        tracked: {'A', 'C'},
+      );
+      expect(ids.toSet(), {'A.mp4#1', 'B.mp4#2', 'Old.mp4#3'});
+    });
+
     test('collected ids are cancelled even when the native list is empty',
         () {
       final ids = nativeCancelIds(

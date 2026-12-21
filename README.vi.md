@@ -102,7 +102,8 @@ vsl-school/
 │   ├── screens/         # home (duyệt) + màn hình bài học
 │   └── widgets/lesson_video_player.dart
 ├── ss/                  # ảnh chụp dùng trong README này (giao diện Việt + Anh)
-├── .github/workflows/   # CI build + release (xem bên dưới)
+├── tools/              # manifest media + deploy CDN (xem Cập nhật media), i18n
+├── .github/workflows/   # CI build + release và checks (xem bên dưới)
 └── icon.png             # nguồn icon launcher
 ```
 
@@ -188,7 +189,7 @@ và cài đặt), rồi cài APK mới.
 |---|---|
 | Commit có **tin nhắn chứa `[build]`** | Build bản lite: Android APK + Web + iOS IPA chưa ký |
 | **Thủ công** (`workflow_dispatch`) | Như trên, bất cứ lúc nào |
-| Push khác, hoặc pull request | Chỉ chạy **Checks** (`checks.yml`): analyze + test, không build hay release |
+| Push khác lên `main`, hoặc pull request | Chỉ chạy **Checks** (`checks.yml`): analyze + test, không build hay release |
 
 Mỗi lần build thành công **tạo một GitHub Release** (tag `build-<N>`,
 tên `VSL School <phiên bản> (<N>)`) chứa:
@@ -240,6 +241,25 @@ bản cập nhật.
    cho `data/videos/*` nếu gặp giới hạn push — hoặc bỏ media khỏi git và
    phát từ CDN ở vòng sau. Lưu ý: máy build của F-Droid clone cả repo nên
    cần làm gọn trước khi gửi (xem [PUBLISHING.md](PUBLISHING.md)).
+
+## Cập nhật media (CDN)
+
+Video bài học, phụ đề và ảnh thu nhỏ được phục vụ từ một host Cloudflare Workers
+static assets, <https://vsl-school-media.ngozz.workers.dev> (`CdnConfig.baseUrl` trong `lib/config.dart`), là bản
+sao của `data/`. Sau khi thêm, xoá hoặc encode lại media:
+
+1. Đặt file vào `data/videos/` (phụ đề trong `data/srt/` và `data/srt_en/`, ảnh thu nhỏ trong `data/thumbs/`). Video là MP4 H.264 có `+faststart`.
+2. Chạy `.\tools\deploy_media.ps1` (PowerShell). Script tạo lại
+   `data/json/videos.json` (kích thước + SHA-256), rồi tải `data/` lên bằng
+   `npx wrangler deploy`; chỉ những file thay đổi mới được tải lên. Cài đặt
+   một lần: Node.js và `npx wrangler login`.
+3. Commit `data/` (gồm cả `data/json/videos.json`) để bản build sau dùng
+   cùng manifest.
+
+Media thay đổi không cần phát hành lại ứng dụng: ứng dụng đã cài sẽ tải
+manifest mới khi mở, đề xuất cập nhật các video đã đổi và kiểm tra mọi file
+tải về theo manifest đó. Giới hạn gói Free: 25 MiB mỗi file và 20.000 file
+mỗi lần deploy.
 
 ## Ghi công dữ liệu
 
