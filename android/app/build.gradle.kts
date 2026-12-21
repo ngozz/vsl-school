@@ -9,9 +9,12 @@ plugins {
 
 android {
     namespace = "com.ngozz.vsl_school"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications needs compileSdk 37+ and core library
+    // desugaring (see its README, "Gradle setup").
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -29,6 +32,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        multiDexEnabled = true
         // Labels differ per flavor so the two installs are distinguishable.
         manifestPlaceholders["appLabel"] = "VSL School"
     }
@@ -78,4 +82,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

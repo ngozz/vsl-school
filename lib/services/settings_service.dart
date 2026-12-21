@@ -22,6 +22,7 @@ class SettingsService extends ChangeNotifier {
   static const _subtitlesKey = 'vsl_school.subtitles';
   static const _rememberSpeedKey = 'vsl_school.remember_speed';
   static const _speedKey = 'vsl_school.speed';
+  static const _autoPlayNextKey = 'vsl_school.autoplay_next';
   static const _checkUpdatesKey = 'vsl_school.check_updates';
   static const _introKey = 'vsl_school.intro_seen';
 
@@ -35,6 +36,7 @@ class SettingsService extends ChangeNotifier {
   bool _subtitles = true; // CC on/off — always remembered, on by default
   bool _rememberSpeed = false; // opt-in: reuse the last speed for new videos
   double _speed = 1.0; // last chosen speed (only applied if _rememberSpeed)
+  bool _autoPlayNext = false; // opt-in: a finished part moves on by itself
   bool _checkUpdates = true; // auto-check for content updates at startup
   bool _introSeen = false; // first-launch onboarding shown
   Future<void>? _loading; // load() is idempotent (main + home both call it)
@@ -44,6 +46,7 @@ class SettingsService extends ChangeNotifier {
   bool get subtitles => _subtitles;
   bool get rememberSpeed => _rememberSpeed;
   double get speed => _speed;
+  bool get autoPlayNext => _autoPlayNext;
   bool get checkUpdates => _checkUpdates;
   bool get introSeen => _introSeen;
 
@@ -59,6 +62,7 @@ class SettingsService extends ChangeNotifier {
     _subtitles = p.getBool(_subtitlesKey) ?? AppConfig.defaultSubtitles;
     _rememberSpeed = p.getBool(_rememberSpeedKey) ?? false;
     _speed = p.getDouble(_speedKey) ?? 1.0;
+    _autoPlayNext = p.getBool(_autoPlayNextKey) ?? false;
     _checkUpdates = p.getBool(_checkUpdatesKey) ?? AppConfig.checkUpdatesAtStart;
     _introSeen = p.getBool(_introKey) ?? false;
   }
@@ -105,6 +109,13 @@ class SettingsService extends ChangeNotifier {
     _rememberSpeed = on;
     notifyListeners();
     (await SharedPreferences.getInstance()).setBool(_rememberSpeedKey, on);
+  }
+
+  Future<void> setAutoPlayNext(bool on) async {
+    if (on == _autoPlayNext) return;
+    _autoPlayNext = on;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool(_autoPlayNextKey, on);
   }
 
   /// No notifyListeners: nothing displays the speed, and the app listens to

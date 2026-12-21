@@ -45,8 +45,21 @@ jobs:
     if: needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      # Every job here builds the lite flavor, which never bundles
+      # data/videos (several GB): leave it out of the checkout. A job that
+      # builds the full flavor must use a plain checkout instead.
+      - name: Check out repository (without data/videos)
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/videos/
+          sparse-checkout-cone-mode: false
+
+      # pubspec.yaml still lists data/videos/ (full flavor only); an empty
+      # folder keeps the asset step from reporting it missing.
+      - name: Create empty data/videos
+        run: mkdir -p data/videos
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -60,14 +73,30 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
+      - name: Test
+        run: flutter test
+
   build-web:
     name: Build Web
     needs: [check, analyze]
     if: needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      # Every job here builds the lite flavor, which never bundles
+      # data/videos (several GB): leave it out of the checkout. A job that
+      # builds the full flavor must use a plain checkout instead.
+      - name: Check out repository (without data/videos)
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/videos/
+          sparse-checkout-cone-mode: false
+
+      # pubspec.yaml still lists data/videos/ (full flavor only); an empty
+      # folder keeps the asset step from reporting it missing.
+      - name: Create empty data/videos
+        run: mkdir -p data/videos
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -120,8 +149,21 @@ jobs:
     if: needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      # Every job here builds the lite flavor, which never bundles
+      # data/videos (several GB): leave it out of the checkout. A job that
+      # builds the full flavor must use a plain checkout instead.
+      - name: Check out repository (without data/videos)
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/videos/
+          sparse-checkout-cone-mode: false
+
+      # pubspec.yaml still lists data/videos/ (full flavor only); an empty
+      # folder keeps the asset step from reporting it missing.
+      - name: Create empty data/videos
+        run: mkdir -p data/videos
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -173,8 +215,21 @@ jobs:
     if: needs.check.outputs.should_run == 'true'
     runs-on: macos-latest
     steps:
-      - name: Check out repository
+      # Every job here builds the lite flavor, which never bundles
+      # data/videos (several GB): leave it out of the checkout. A job that
+      # builds the full flavor must use a plain checkout instead.
+      - name: Check out repository (without data/videos)
         uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/videos/
+          sparse-checkout-cone-mode: false
+
+      # pubspec.yaml still lists data/videos/ (full flavor only); an empty
+      # folder keeps the asset step from reporting it missing.
+      - name: Create empty data/videos
+        run: mkdir -p data/videos
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

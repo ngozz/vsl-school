@@ -20,6 +20,8 @@
 
   "rememberSpeed": "Remember playback speed",
   "rememberSpeedHint": "Apply the last chosen speed to the next video",
+  "autoPlayNext": "Auto-play next part",
+  "autoPlayNextHint": "When a part ends, go straight on to the next one",
 
   "settingsDownloads": "Downloads & updates",
   "downloadedSummary": "Downloaded: {lessons}/{lessonsTotal} lessons ({videos} videos, {size})",
@@ -35,6 +37,8 @@
   "allDownloaded": "Everything is already downloaded.",
   "downloadOnWifi": "Will download on Wi-Fi (reopen this screen).",
   "downloadStarted": "Started downloading {count} videos…",
+  "downloadAllInterrupted": "Download all was interrupted — {count} videos left. Resume?",
+  "resume": "Resume",
   "deletedVideos": "Deleted {count} videos.",
   "updateCheckFailed": "Could not check: {error}",
   "upToDate": "Content is up to date.",
@@ -51,6 +55,7 @@
   "downloadedBadge": "Downloaded",
   "cancelDownload": "Cancel download",
   "downloadLesson": "Download this lesson",
+  "tilePartlyDownloaded": "{done}/{total} videos downloaded",
 
   "bannerDeleting": "Deleting {done}/{total} videos…",
   "bannerCanceling": "Cancelling…",
@@ -67,9 +72,13 @@
   "noWifiTitle": "No Wi-Fi detected",
   "noWifiBody": "This device is on mobile data. Continue downloading (~{size})?",
   "continueLabel": "Continue",
+  "offline": "No internet connection. Connect and try again.",
 
   "lessonDownloadTitle": "Downloading lesson",
   "lessonProgress": "{done}/{total} videos — {doneSize} / {totalSize}",
+  "lessonDownloadFailed": "{count} videos could not be downloaded. Check the connection and try again.",
+  "retry": "Retry",
+  "close": "Close",
 
   "updateTitle": "Content update available",
   "updateChanged": "{count} videos changed",
@@ -88,6 +97,8 @@
   "playbackSpeed": "Playback speed",
   "exitFullscreen": "Exit fullscreen",
   "fullscreen": "Fullscreen",
+  "nextPart": "Next part",
+  "videoError": "Couldn't play this video.",
 
   "onboardingSkip": "Skip",
   "onboardingNext": "Continue",
@@ -101,10 +112,10 @@
   "introSourceTitle": "Data source",
   "introSourceBody": "Content, videos and subtitles from Vietnam's national sign-language portal: “App Khiem Thinh” (qipedc.moet.gov.vn) — Vietnam Sign Language Centre / Ministry of Education and Training. This is a personal-use app, not the original work. Happy learning!",
 
-  "notifRunningTitle": "Downloading in background",
-  "notifRunningBody": "{total} videos (~{size})",
+  "notifChannelName": "Video downloads",
+  "notifRunningTitle": "Downloading videos",
   "notifCompleteTitle": "Download complete",
-  "notifCompleteBody": "{token} videos downloaded",
-  "notifErrorTitle": "Lesson download failed",
-  "notifErrorBody": "{token} failed"
+  "notifCompleteBody": "{count} videos downloaded",
+  "notifErrorTitle": "Some videos failed to download",
+  "notifErrorBody": "{failed} of {total} videos failed"
 }

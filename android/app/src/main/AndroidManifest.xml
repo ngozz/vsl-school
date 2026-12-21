@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- background_downloader: progress notifications + data-sync foreground service -->
+    <!-- App-owned batch download notification (flutter_local_notifications;
+         its Cancel action opens the app, so no ActionBroadcastReceiver is
+         needed) + background_downloader's data-sync foreground service -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>

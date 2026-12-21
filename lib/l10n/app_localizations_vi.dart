@@ -58,6 +58,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get rememberSpeedHint => 'Áp dụng tốc độ đã chọn cho video kế tiếp';
 
   @override
+  String get autoPlayNext => 'Tự động phát phần tiếp theo';
+
+  @override
+  String get autoPlayNextHint =>
+      'Khi một phần kết thúc, chuyển ngay sang phần sau';
+
+  @override
   String get settingsDownloads => 'Tải xuống & cập nhật';
 
   @override
@@ -130,6 +137,18 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String downloadAllInterrupted(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Tải toàn bộ bị gián đoạn — còn $countString video. Tiếp tục?';
+  }
+
+  @override
+  String get resume => 'Tiếp tục';
+
+  @override
   String deletedVideos(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -180,6 +199,19 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get downloadLesson => 'Tải bài này về máy';
+
+  @override
+  String tilePartlyDownloaded(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Đã tải $doneString/$totalString video';
+  }
 
   @override
   String bannerDeleting(int done, int total) {
@@ -258,6 +290,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get continueLabel => 'Tiếp tục';
 
   @override
+  String get offline => 'Không có kết nối mạng. Hãy kết nối rồi thử lại.';
+
+  @override
   String get lessonDownloadTitle => 'Đang tải bài học';
 
   @override
@@ -277,6 +312,21 @@ class AppLocalizationsVi extends AppLocalizations {
 
     return '$doneString/$totalString video — $doneSize / $totalSize';
   }
+
+  @override
+  String lessonDownloadFailed(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Không tải được $countString video. Kiểm tra kết nối rồi thử lại.';
+  }
+
+  @override
+  String get retry => 'Thử lại';
+
+  @override
+  String get close => 'Đóng';
 
   @override
   String get updateTitle => 'Có bản cập nhật nội dung';
@@ -359,6 +409,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fullscreen => 'Toàn màn hình';
 
   @override
+  String get nextPart => 'Phần tiếp theo';
+
+  @override
+  String get videoError => 'Không phát được video này.';
+
+  @override
   String get onboardingSkip => 'Bỏ qua';
 
   @override
@@ -396,30 +452,35 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nội dung, video và phụ đề từ cổng Ký hiệu Việt Nam quốc gia: “App Khiem Thinh” (qipedc.moet.gov.vn) — Trung tâm Ký hiệu Việt Nam / Bộ Giáo dục và Đào tạo. Ứng dụng dùng làm cá nhân, không phải tác phẩm gốc. Chúc học tốt!';
 
   @override
-  String get notifRunningTitle => 'Đang tải trong nền';
+  String get notifChannelName => 'Tải video';
 
   @override
-  String notifRunningBody(int total, String size) {
+  String get notifRunningTitle => 'Đang tải video';
+
+  @override
+  String get notifCompleteTitle => 'Đã tải xong';
+
+  @override
+  String notifCompleteBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Đã tải $countString video về máy';
+  }
+
+  @override
+  String get notifErrorTitle => 'Một số video chưa tải được';
+
+  @override
+  String notifErrorBody(int failed, int total) {
+    final intl.NumberFormat failedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String failedString = failedNumberFormat.format(failed);
     final intl.NumberFormat totalNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
     final String totalString = totalNumberFormat.format(total);
 
-    return '$totalString video (~$size)';
-  }
-
-  @override
-  String get notifCompleteTitle => 'Hoàn tất tải';
-
-  @override
-  String notifCompleteBody(String token) {
-    return 'Đã tải xong $token video';
-  }
-
-  @override
-  String get notifErrorTitle => 'Lỗi tải bài học';
-
-  @override
-  String notifErrorBody(String token) {
-    return '$token lỗi';
+    return '$failedString/$totalString video tải không thành công';
   }
 }

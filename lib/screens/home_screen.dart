@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../main.dart';
 import '../models/lesson.dart';
+import '../services/download_service.dart' show VideoEntry;
 import '../services/settings_service.dart';
+import '../utils/format.dart';
 import '../widgets/download_banner.dart';
 import '../widgets/download_dialogs.dart';
 import '../widgets/fitting_text.dart';
@@ -29,10 +31,40 @@ class _HomeScreenState extends State<HomeScreen> {
   int _grade = 1;
   List<Lesson> _lessons = const [];
 
+  /// lesson id → the videos its outline plays, for the tiles' download state
+  /// (lite on Android/iOS only; empty until loaded).
+  Map<String, Set<String>> _lessonVideos = const {};
+
+  StreamSubscription<int>? _interruptedSub;
+
   @override
   void initState() {
     super.initState();
+    // Before _init starts the downloader: the prompt can fire during it.
+    _interruptedSub =
+        App.downloads.downloadAllInterrupted.listen(_onDownloadAllInterrupted);
     _init();
+  }
+
+  @override
+  void dispose() {
+    _interruptedSub?.cancel();
+    super.dispose();
+  }
+
+  /// A download-all of an earlier run was cut short (the app was closed
+  /// while videos still waited in its queue): offer to resume it.
+  void _onDownloadAllInterrupted(int left) {
+    if (!mounted) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(l.downloadAllInterrupted(left)),
+      duration: const Duration(seconds: 15),
+      action: SnackBarAction(
+        label: l.resume,
+        onPressed: () => unawaited(_downloadAllContent(confirm: false)),
+      ),
+    ));
   }
 
   Future<void> _init() async {
@@ -45,6 +77,11 @@ class _HomeScreenState extends State<HomeScreen> {
       await App.downloads.initialize();
       if (!mounted) return;
       setState(() => _ready = true);
+      if (App.downloads.active) {
+        unawaited(App.lessons.videosByLesson().then((m) {
+          if (mounted) setState(() => _lessonVideos = m);
+        }));
+      }
       // Surface a silent downloader failure instead of degrading quietly.
       if (CdnConfig.useCdn &&
           !kIsWeb &&
@@ -58,13 +95,13 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       // First launch: show the onboarding once (re-openable in settings).
       if (!App.settings.introSeen) {
-        WidgetsBinding.instance.addPostFrameCallback((_) async {
-          if (!mounted) return;
-          await Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => const OnboardingPage(), fullscreenDialog: true));
-          App.settings.setIntroSeen();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_showIntro());
         });
       }
+      // Runs even with nothing downloaded: the fetched manifest also becomes
+      // the verification catalog, so re-encoded CDN files can still be
+      // downloaded (iOS must download before playing).
       if (App.downloads.active && App.settings.checkUpdates) {
         unawaited(_startupUpdateCheck());
       }
@@ -78,23 +115,45 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// True from a tile tap until its lesson (or download popup) closes, so a
+  /// quick double tap cannot open the lesson twice.
+  bool _opening = false;
+
   /// iOS: opening a not-fully-downloaded lesson blocks on the download
   /// popup (progress shows on the home screen); Android streams directly.
   Future<void> _openLesson(Lesson lesson) async {
-    final dl = App.downloads;
-    if (dl.active && !kIsWeb && Platform.isIOS) {
-      final entries = dl.entriesForLesson(lesson.id);
-      if (entries != null &&
-          entries.any((e) => !dl.hasPlayableLocal(e.name))) {
-        final ok =
-            await DownloadDialogs.ensureLessonDownloaded(context, dl, entries);
+    if (_opening) return;
+    _opening = true;
+    try {
+      final dl = App.downloads;
+      if (dl.active) {
+        // Only the videos the outline plays: the manifest also lists spare
+        // files no segment references.
+        final names = {
+          for (final s in await App.lessons.segments(lesson.id)) s.video,
+        };
         if (!mounted) return;
-        if (!ok) return;
+        // Already queued by a running download-all → fetch these next.
+        dl.prioritize(names);
+        if (!kIsWeb && Platform.isIOS) {
+          final entries = [
+            for (final n in names)
+              dl.entryFor(n) ?? VideoEntry(name: n, size: 0, sha256: ''),
+          ];
+          if (entries.any((e) => !dl.hasPlayableLocal(e.name))) {
+            final ok = await DownloadDialogs.ensureLessonDownloaded(
+                context, dl, entries);
+            if (!mounted || !ok) return;
+          }
+        }
       }
+      await Navigator.of(context).push(
+          MaterialPageRoute(builder: (ctx) => LessonScreen(lesson: lesson)));
+    } finally {
+      _opening = false;
+      // Back from the lesson, or from the iOS download popup.
+      _onReturnHome();
     }
-    if (!mounted) return;
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (ctx) => LessonScreen(lesson: lesson)));
   }
 
   Future<void> _deleteAllData() async {
@@ -110,19 +169,43 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => const OnboardingPage(), fullscreenDialog: true));
     App.settings.setIntroSeen();
+    _onReturnHome();
   }
+
+  /// The startup check finished while something covered the home screen (a
+  /// lesson opened while the manifest was still loading, the onboarding, a
+  /// dialog): its prompt waits for the next return home, once per session.
+  bool _updatePromptPending = false;
 
   /// Auto-*check* at startup (cheap manifest fetch); applying is manual.
   Future<void> _startupUpdateCheck() async {
     await App.updates.check();
+    if (!mounted) return;
+    _updatePromptPending = true;
+    _showPendingUpdatePrompt();
+  }
+
+  /// A route on top of home (lesson, onboarding) was closed.
+  void _onReturnHome() {
+    if (!_updatePromptPending) return;
+    // After the pop has settled into this frame.
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _showPendingUpdatePrompt());
+  }
+
+  /// Shows the pending startup prompt, but only over the home screen itself:
+  /// never on top of a lesson the user already opened.
+  void _showPendingUpdatePrompt() {
+    if (!mounted || !_updatePromptPending) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return; // stays pending
+    _updatePromptPending = false;
     final diffs = App.updates.diffsFor(App.downloads);
-    if (!mounted ||
-        diffs.isEmpty ||
+    if (diffs.isEmpty ||
         App.updates.dismissedThisSession ||
         App.downloads.downloadedCount == 0) {
       return;
     }
-    await DownloadDialogs.showUpdatePrompt(context, diffs);
+    unawaited(DownloadDialogs.showUpdatePrompt(context, diffs));
   }
 
   void _applyFilter() {
@@ -131,25 +214,30 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ── Download actions ─────────────────────────────────────────────────────
 
-  Future<void> _downloadAllContent() async {
+  /// The download-all button, and the resume of an interrupted one
+  /// ([confirm] false: the user just asked for it).
+  Future<void> _downloadAllContent({bool confirm = true}) async {
     final dl = App.downloads;
     if (!dl.active) return;
-    final remaining = dl.remainingEntries();
+    final remaining = dl.remainingEntries(await App.lessons.referencedVideos());
+    if (!mounted) return;
     final bytes = remaining.fold(0, (a, e) => a + e.size);
     if (remaining.isEmpty) {
       _snack(context.l10n.allDownloaded);
       return;
     }
-    if (!await DownloadDialogs.confirmBatch(context, remaining.length, bytes)) {
+    if (confirm &&
+        !await DownloadDialogs.confirmBatch(context, remaining.length, bytes)) {
       return;
     }
     if (!mounted) return;
-    if (!await DownloadDialogs.ensureNetworkOk(context, dl, bytes)) {
-      if (mounted) _snack(context.l10n.downloadOnWifi);
+    if (!await DownloadDialogs.ensureNetworkOk(context, dl, bytes,
+        declinedMessage: context.l10n.downloadOnWifi)) {
       return;
     }
     if (!mounted) return;
-    final started = dl.enqueueAll(remaining);
+    final started =
+        dl.enqueueAll(remaining, continued: true, downloadAll: true);
     _snack(context.l10n.downloadStarted(started));
   }
 
@@ -259,6 +347,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         value: App.settings.rememberSpeed,
                         onChanged: (v) => App.settings.setRememberSpeed(v),
                       ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text(l.autoPlayNext, style: optionTitle),
+                        subtitle: Text(l.autoPlayNextHint, style: muted),
+                        value: App.settings.autoPlayNext,
+                        onChanged: (v) => App.settings.setAutoPlayNext(v),
+                      ),
                       if (dl.active) ...[
                         const SizedBox(height: 12),
                         Text(l.settingsDownloads, style: optionTitle),
@@ -268,7 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             dl.downloadedLessonCount,
                             dl.catalogLessonCount,
                             dl.downloadedCount,
-                            _fmtMB(dl.downloadedBytes),
+                            formatBytes(dl.downloadedBytes),
                           ),
                           style: muted,
                         ),
@@ -370,59 +466,62 @@ class _HomeScreenState extends State<HomeScreen> {
               ? Center(
                   child: Text(context.l10n.loadError('$_error'),
                       textAlign: TextAlign.center))
-              : ListenableBuilder(
-                  listenable: Listenable.merge([App.downloads, App.updates]),
-                  builder: (context, _) {
-                    final diffLessons =
-                        App.updates.diffsFor(App.downloads);
-                    final staleIds = {
-                      for (final d in diffLessons)
-                        if (!d.isEmpty) d.lesson,
-                    };
-                    return Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
-                        child: Column(
-                          children: [
-                            const DownloadBanner(),
-                            Expanded(
-                              child: CustomScrollView(
-                                slivers: [
-                                  SliverPadding(
-                                    padding:
-                                        const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                                    sliver: SliverToBoxAdapter(
-                                        child: _filters()),
-                                  ),
-                                  SliverPadding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 16),
-                                    sliver: SliverList(
-                                      delegate: SliverChildBuilderDelegate(
-                                        (context, i) {
-                                          final l = _lessons[i];
-                                          return _LessonTile(
-                                              lesson: l,
-                                              hasUpdate:
-                                                  staleIds.contains(l.id),
-                                              onTap: () => unawaited(
-                                                  _openLesson(l)));
-                                        },
-                                        childCount: _lessons.length,
-                                      ),
-                                    ),
-                                  ),
-                                  const SliverPadding(
-                                      padding: EdgeInsets.only(bottom: 24)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Column(
+                      children: [
+                        // Live on every download tick, on its own.
+                        const DownloadBanner(),
+                        Expanded(child: _lessonList()),
+                      ],
+                    ),
+                  ),
                 ),
+    );
+  }
+
+  /// Filters and tiles. They depend on the downloaded set and the update
+  /// diffs only, so they rebuild when a copy lands or goes (the revision)
+  /// or an update check ends, not on every progress tick.
+  Widget _lessonList() {
+    return ListenableBuilder(
+      listenable: Listenable.merge(
+          [App.downloads.revisionListenable, App.updates]),
+      builder: (context, _) {
+        final dl = App.downloads;
+        final staleIds = {
+          for (final d in App.updates.diffsFor(dl))
+            if (!d.isEmpty) d.lesson,
+        };
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              sliver: SliverToBoxAdapter(child: _filters()),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) {
+                    final l = _lessons[i];
+                    final videos = _lessonVideos[l.id] ?? const <String>{};
+                    return _LessonTile(
+                        lesson: l,
+                        hasUpdate: staleIds.contains(l.id),
+                        videoCount: videos.length,
+                        downloadedCount: dl.downloadedAmong(videos),
+                        onTap: () => unawaited(_openLesson(l)));
+                  },
+                  childCount: _lessons.length,
+                ),
+              ),
+            ),
+            const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+          ],
+        );
+      },
     );
   }
 
@@ -502,28 +601,55 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-String _fmtMB(int b) {
-  if (b <= 0) return '0 MB';
-  final mb = b / 1048576;
-  if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(1)} GB';
-  return '${mb.round()} MB';
-}
-
 class _LessonTile extends StatelessWidget {
   final Lesson lesson;
   final VoidCallback onTap;
   final bool hasUpdate;
 
+  /// The lesson's outline videos and how many of them are downloaded; both
+  /// 0 where downloads do not apply (web, full flavor) or are not loaded.
+  final int videoCount;
+  final int downloadedCount;
+
   const _LessonTile({
     required this.lesson,
     required this.onTap,
     this.hasUpdate = false,
+    this.videoCount = 0,
+    this.downloadedCount = 0,
   });
+
+  /// Download state: a check when every video is on the device, a small
+  /// ring showing the share when only some are, nothing otherwise.
+  Widget? _downloadState(BuildContext context, ThemeData theme) {
+    if (videoCount == 0 || downloadedCount == 0) return null;
+    if (downloadedCount >= videoCount) {
+      return Tooltip(
+        message: context.l10n.downloadedBadge,
+        child: Icon(Icons.download_done,
+            size: 18, color: theme.colorScheme.primary),
+      );
+    }
+    return Tooltip(
+      message: context.l10n.tilePartlyDownloaded(downloadedCount, videoCount),
+      child: SizedBox(
+        width: 14,
+        height: 14,
+        child: CircularProgressIndicator(
+          value: downloadedCount / videoCount,
+          strokeWidth: 2,
+          color: theme.colorScheme.primary,
+          backgroundColor: theme.colorScheme.outlineVariant,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final english = App.settings.language == AppLanguage.en;
+    final downloadState = _downloadState(context, theme);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -572,6 +698,11 @@ class _LessonTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  if (downloadState != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: downloadState,
+                    ),
                   if (hasUpdate)
                     Padding(
                       padding: const EdgeInsets.only(right: 10),

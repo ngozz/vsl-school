@@ -3,18 +3,34 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../main.dart';
 import '../services/download_service.dart';
+import '../utils/format.dart';
 
 /// Shared confirmations for the download & update UX:
 /// large-batch warning → Wi-Fi check → explicit mobile-data confirmation.
 abstract final class DownloadDialogs {
   /// Wi-Fi fast-path; on mobile data shows the warning once per app session
-  /// (the flag lives on [DownloadService] and resets on app start).
+  /// (the flag lives on [DownloadService] and resets on app start). With no
+  /// connection at all it says so and returns false — nothing is started.
+  /// [declinedMessage] is shown when the user turns mobile data down.
   static Future<bool> ensureNetworkOk(
-      BuildContext context, DownloadService dl, int bytes) async {
-    if (await dl.onWifi()) return true;
-    if (dl.mobileDataConfirmedThisSession) return true;
+      BuildContext context, DownloadService dl, int bytes,
+      {String? declinedMessage}) async {
+    final network = await dl.networkKind();
+    if (network == NetworkKind.wifi) return true;
     if (!context.mounted) return false;
-    if (!(await confirmMobileData(context, bytes))) return false;
+    if (network == NetworkKind.offline) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(context.l10n.offline)));
+      return false;
+    }
+    if (dl.mobileDataConfirmedThisSession) return true;
+    if (!(await confirmMobileData(context, bytes))) {
+      if (declinedMessage != null && context.mounted) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(declinedMessage)));
+      }
+      return false;
+    }
     dl.mobileDataConfirmedThisSession = true;
     return true;
   }
@@ -28,7 +44,8 @@ abstract final class DownloadDialogs {
           builder: (context) => AlertDialog(
             title: Text(l.deleteTitle),
             content: Text(
-                l.deleteBody(dl.downloadedCount, _fmtBytes(dl.downloadedBytes))),
+                l.deleteBody(
+                    dl.downloadedCount, formatBytes(dl.downloadedBytes))),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -60,7 +77,10 @@ abstract final class DownloadDialogs {
     if (!context.mounted) return false;
     if (!await ensureNetworkOk(context, dl, bytes)) return false;
     if (!context.mounted) return false;
-    dl.enqueueAll(remaining);
+    // Not playable locally: a broken copy is fetched again as well.
+    dl.enqueueAll(remaining, replace: true);
+    // Entries already queued by a running download-all go first.
+    dl.prioritize(remaining.map((e) => e.name));
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -77,7 +97,7 @@ abstract final class DownloadDialogs {
           context: context,
           builder: (context) => AlertDialog(
             title: Text(l.batchTitle),
-            content: Text(l.batchBody(fileCount, _fmtBytes(bytes))),
+            content: Text(l.batchBody(fileCount, formatBytes(bytes))),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -101,7 +121,7 @@ abstract final class DownloadDialogs {
           context: context,
           builder: (context) => AlertDialog(
             title: Text(l.noWifiTitle),
-            content: Text(l.noWifiBody(_fmtBytes(bytes))),
+            content: Text(l.noWifiBody(formatBytes(bytes))),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -123,14 +143,11 @@ abstract final class DownloadDialogs {
     final l = context.l10n;
     final totalBytes = diffs.fold(0, (a, d) => a + d.bytes);
     final totalFiles = diffs.fold(0, (a, d) => a + d.changed.length);
-    // Resolve the messenger before the dialog closes: looking it up from the
-    // dialog's own (then deactivated) context is unsafe.
-    final messenger = ScaffoldMessenger.of(context);
     String detailOf(LessonDiff d) => [
           if (d.changed.isNotEmpty) l.updateChanged(d.changed.length),
           if (d.removed.isNotEmpty) l.updateRemoved(d.removed.length),
         ].join(', ');
-    await showDialog<void>(
+    final apply = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         icon: const Icon(Icons.new_releases_outlined),
@@ -156,45 +173,60 @@ abstract final class DownloadDialogs {
               ),
             const SizedBox(height: 6),
             Text(
-                l.updateTotal(totalFiles, _fmtBytes(totalBytes)),
+                l.updateTotal(totalFiles, formatBytes(totalBytes)),
                 style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
         actions: [
           TextButton(
-            onPressed: () {
-              App.updates.dismissedThisSession = true;
-              Navigator.pop(context);
-            },
+            onPressed: () => Navigator.pop(context, false),
             child: Text(l.later),
           ),
           FilledButton(
-            onPressed: () {
-              App.downloads
-                  .enqueueAll(diffs.expand((d) => d.changed).toList());
-              App.updates.dismissedThisSession = true;
-              Navigator.pop(context);
-              messenger.showSnackBar(
-                  SnackBar(content: Text(l.updateStarted(totalFiles))));
-            },
+            onPressed: () => Navigator.pop(context, true),
             child: Text(l.update),
           ),
         ],
       ),
     );
+    if (apply == null) return; // dismissed outside the buttons
+    App.updates.dismissedThisSession = true;
+    if (!apply || !context.mounted) return;
+    await _applyUpdate(context, diffs, totalBytes);
   }
 
-  static String _fmtBytes(int b) {
-    if (b <= 0) return '0 B';
-    final mb = b / 1048576;
-    if (mb >= 1024) return '${(mb / 1024).toStringAsFixed(1)} GB';
-    return '${mb.round()} MB';
+  /// [Cập nhật]: deletes local copies the CDN no longer has, then replaces
+  /// the changed ones (same network gate as any other download).
+  static Future<void> _applyUpdate(
+      BuildContext context, List<LessonDiff> diffs, int bytes) async {
+    final l = context.l10n;
+    final dl = App.downloads;
+    // Resolve the messenger up front: the context may unmount while the
+    // network gate is open.
+    final messenger = ScaffoldMessenger.of(context);
+    final removed = dl.removeDownloads(diffs.expand((d) => d.removed));
+    final changed = diffs.expand((d) => d.changed).toList();
+    if (changed.isEmpty) {
+      if (removed > 0) {
+        messenger
+            .showSnackBar(SnackBar(content: Text(l.deletedVideos(removed))));
+      }
+      return;
+    }
+    if (!await ensureNetworkOk(context, dl, bytes)) return;
+    final started =
+        dl.enqueueAll(changed, replace: true, continued: true);
+    messenger.showSnackBar(SnackBar(content: Text(l.updateStarted(started))));
   }
 }
 
 /// Live progress for the iOS lesson-download gate: X/Y video, MB counters
 /// and a bar. Auto-closes when every entry has a verified local copy;
 /// the Huỷ button cancels in-flight tasks (downloaded copies are kept).
+///
+/// An entry that is neither playable, busy nor queued will not arrive on its
+/// own (404, failed verification, retries exhausted offline): the dialog then
+/// switches to an error state with [Thử lại] and [Đóng].
 class _LessonProgressDialog extends StatefulWidget {
   final DownloadService dl;
   final List<VideoEntry> entries;
@@ -218,25 +250,48 @@ class _LessonProgressDialogState extends State<_LessonProgressDialog> {
     });
   }
 
+  /// Stops this lesson's in-flight tasks and closes (copies are kept).
+  void _cancel() {
+    _closed = true;
+    widget.dl.cancelTasks(widget.entries.map((e) => e.name));
+    Navigator.of(context).pop(false);
+  }
+
+  Future<void> _retry(List<VideoEntry> missing) async {
+    final dl = widget.dl;
+    final bytes = missing.fold(0, (a, e) => a + e.size);
+    if (!await DownloadDialogs.ensureNetworkOk(context, dl, bytes)) return;
+    dl.enqueueAll(missing, replace: true);
+    dl.prioritize(missing.map((e) => e.name));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     return AnimatedBuilder(
       animation: widget.dl,
       builder: (context, _) {
+        final dl = widget.dl;
         final entries = widget.entries;
-        final allDone = entries.every((e) => widget.dl.hasPlayableLocal(e.name));
+        final allDone = entries.every((e) => dl.hasPlayableLocal(e.name));
         if (allDone) _finish(true);
+        final stuck = [
+          for (final e in entries)
+            if (!dl.hasPlayableLocal(e.name) &&
+                !dl.isBusy(e.name) &&
+                !dl.isPending(e.name))
+              e,
+        ];
         final total = entries.fold(0, (a, e) => a + e.size);
         var doneBytes = 0;
         var doneCount = 0;
         for (final e in entries) {
-          final done = widget.dl.hasPlayableLocal(e.name);
+          final done = dl.hasPlayableLocal(e.name);
           if (done) doneCount++;
-          final p =
-              done ? 1.0 : widget.dl.progressOf(e.name).clamp(0.0, 1.0);
+          final p = done ? 1.0 : dl.progressOf(e.name).clamp(0.0, 1.0);
           doneBytes += (e.size * p).round();
         }
+        final failed = stuck.isNotEmpty;
         return AlertDialog(
           title: Text(l.lessonDownloadTitle),
           content: Column(
@@ -245,25 +300,30 @@ class _LessonProgressDialogState extends State<_LessonProgressDialog> {
             children: [
               Text(
                   l.lessonProgress(doneCount, entries.length,
-                      DownloadDialogs._fmtBytes(doneBytes),
-                      DownloadDialogs._fmtBytes(total)),
+                      formatBytes(doneBytes), formatBytes(total)),
                   style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 12),
               LinearProgressIndicator(
                   value: total == 0 ? null : doneBytes / total),
+              if (failed) ...[
+                const SizedBox(height: 12),
+                Text(l.lessonDownloadFailed(stuck.length),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error)),
+              ],
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                _closed = true;
-                widget.dl
-                    .cancelTasks(entries.map((e) => e.name));
-                Navigator.of(context).pop(false);
-              },
-              child: Text(l.cancel),
-            ),
-          ],
+          actions: failed
+              ? [
+                  TextButton(onPressed: _cancel, child: Text(l.close)),
+                  FilledButton(
+                    onPressed: () => _retry(stuck),
+                    child: Text(l.retry),
+                  ),
+                ]
+              : [
+                  TextButton(onPressed: _cancel, child: Text(l.cancel)),
+                ],
         );
       },
     );

@@ -24,10 +24,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   static const _pageCount = 4;
 
-  void _finish() {
-    App.settings.setIntroSeen();
-    Navigator.of(context).pop();
-  }
+  /// The pusher (HomeScreen._showIntro) marks the intro seen once this route
+  /// pops, which also covers the system back gesture.
+  void _finish() => Navigator.of(context).pop();
 
   @override
   void dispose() {

@@ -66,9 +66,8 @@ class LessonService {
     }
   }
 
-  static final RegExp _idRegex = RegExp(r'^(TOAN|TV)L([1-5])KB(\d+)$');
-
-  static bool _validId(String id) => _idRegex.hasMatch(id);
+  /// A valid id is a lesson id and nothing else (no segment suffix).
+  static bool _validId(String id) => lessonIdOf(id) == id;
 
   static int _compare(Lesson a, Lesson b) {
     final ra = _breakdown(a.id), rb = _breakdown(b.id);
@@ -79,13 +78,36 @@ class LessonService {
 
   /// [subjectRank (0=TOAN,1=TV), grade, bai] — for sorting / filtering.
   static List<int> _breakdown(String id) {
-    final m = _idRegex.firstMatch(id)!;
+    final m = lessonIdRegex.firstMatch(id)!;
     return [
       m.group(1) == 'TOAN' ? 0 : 1,
       int.parse(m.group(2)!),
       int.parse(m.group(3)!),
     ];
   }
+
+  Future<Map<String, Set<String>>>? _videosByLesson;
+
+  /// lesson id → the video names its outline plays (each lesson once, loaded
+  /// lazily and cached). The home tiles' download state and the iOS download
+  /// popup both count exactly these.
+  Future<Map<String, Set<String>>> videosByLesson() =>
+      _videosByLesson ??= () async {
+        await load();
+        final all =
+            await Future.wait([for (final l in _lessons) segments(l.id)]);
+        return {
+          for (var i = 0; i < _lessons.length; i++)
+            _lessons[i].id: {for (final s in all[i]) s.video},
+        };
+      }();
+
+  /// Every video name some lesson outline plays. The manifest also lists
+  /// files no outline references (spare takes, the `Ending` extra); those
+  /// are never worth downloading.
+  Future<Set<String>> referencedVideos() async => {
+        for (final names in (await videosByLesson()).values) ...names,
+      };
 
   List<Lesson> byFilter(Subject subject, int grade) => _lessons
       .where((l) {

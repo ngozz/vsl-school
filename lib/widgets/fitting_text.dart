@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 ///
 /// Measurement uses the current [MediaQuery.textScalerOf], so the result stays
 /// correct when the user changes the system text size or rotates the device.
+/// It also measures the style [Text] actually renders: [style] merged over
+/// the ambient [DefaultTextStyle], bold when [MediaQuery.boldTextOf] is on.
 class FittingText extends StatefulWidget {
   final String text;
   final TextStyle? style;
@@ -36,6 +38,7 @@ class FittingText extends StatefulWidget {
 class _FittingTextState extends State<FittingText> {
   String? _lastText;
   TextStyle? _lastStyle;
+  bool? _lastBold;
   double? _lastWidth;
   double? _lastScale;
   double? _lastSize;
@@ -43,16 +46,18 @@ class _FittingTextState extends State<FittingText> {
   double _fit({
     required String text,
     required TextStyle style,
+    required bool bold,
     required double width,
     required TextScaler scaler,
   }) {
-    // Cheap cache: the list rebuilds on download updates, and re-measuring
-    // every visible title would be wasted work.
+    // Cheap cache: the list rebuilds when downloads land or updates change,
+    // and re-measuring every visible title would be wasted work.
     final scaleKey = scaler.scale(widget.maxFontSize);
     final cached = _lastSize;
     if (cached != null &&
         _lastText == text &&
         _lastStyle == style &&
+        _lastBold == bold &&
         _lastWidth == width &&
         _lastScale == scaleKey) {
       return cached;
@@ -95,6 +100,7 @@ class _FittingTextState extends State<FittingText> {
 
     _lastText = text;
     _lastStyle = style;
+    _lastBold = bold;
     _lastWidth = width;
     _lastScale = scaleKey;
     _lastSize = size;
@@ -103,10 +109,14 @@ class _FittingTextState extends State<FittingText> {
 
   @override
   Widget build(BuildContext context) {
-    final style = widget.style ??
-        DefaultTextStyle.of(context)
-            .style
-            .copyWith(fontSize: widget.maxFontSize);
+    final ambient = DefaultTextStyle.of(context).style;
+    final style = widget.style ?? ambient.copyWith(fontSize: widget.maxFontSize);
+    // What Text will render: the same merge and bold override it applies.
+    final bold = MediaQuery.boldTextOf(context);
+    var effective = ambient.merge(style);
+    if (bold) {
+      effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -114,7 +124,8 @@ class _FittingTextState extends State<FittingText> {
         final size = width.isFinite
             ? _fit(
                 text: widget.text,
-                style: style,
+                style: effective,
+                bold: bold,
                 width: width,
                 scaler: MediaQuery.textScalerOf(context),
               )

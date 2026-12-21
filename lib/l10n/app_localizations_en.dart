@@ -59,6 +59,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Apply the last chosen speed to the next video';
 
   @override
+  String get autoPlayNext => 'Auto-play next part';
+
+  @override
+  String get autoPlayNextHint =>
+      'When a part ends, go straight on to the next one';
+
+  @override
   String get settingsDownloads => 'Downloads & updates';
 
   @override
@@ -130,6 +137,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String downloadAllInterrupted(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Download all was interrupted — $countString videos left. Resume?';
+  }
+
+  @override
+  String get resume => 'Resume';
+
+  @override
   String deletedVideos(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -180,6 +199,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadLesson => 'Download this lesson';
+
+  @override
+  String tilePartlyDownloaded(int done, int total) {
+    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String doneString = doneNumberFormat.format(done);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$doneString/$totalString videos downloaded';
+  }
 
   @override
   String bannerDeleting(int done, int total) {
@@ -258,6 +290,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get continueLabel => 'Continue';
 
   @override
+  String get offline => 'No internet connection. Connect and try again.';
+
+  @override
   String get lessonDownloadTitle => 'Downloading lesson';
 
   @override
@@ -277,6 +312,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
     return '$doneString/$totalString videos — $doneSize / $totalSize';
   }
+
+  @override
+  String lessonDownloadFailed(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString videos could not be downloaded. Check the connection and try again.';
+  }
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get close => 'Close';
 
   @override
   String get updateTitle => 'Content update available';
@@ -359,6 +409,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fullscreen => 'Fullscreen';
 
   @override
+  String get nextPart => 'Next part';
+
+  @override
+  String get videoError => 'Couldn\'t play this video.';
+
+  @override
   String get onboardingSkip => 'Skip';
 
   @override
@@ -395,30 +451,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Content, videos and subtitles from Vietnam\'s national sign-language portal: “App Khiem Thinh” (qipedc.moet.gov.vn) — Vietnam Sign Language Centre / Ministry of Education and Training. This is a personal-use app, not the original work. Happy learning!';
 
   @override
-  String get notifRunningTitle => 'Downloading in background';
+  String get notifChannelName => 'Video downloads';
 
   @override
-  String notifRunningBody(int total, String size) {
-    final intl.NumberFormat totalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String totalString = totalNumberFormat.format(total);
-
-    return '$totalString videos (~$size)';
-  }
+  String get notifRunningTitle => 'Downloading videos';
 
   @override
   String get notifCompleteTitle => 'Download complete';
 
   @override
-  String notifCompleteBody(String token) {
-    return '$token videos downloaded';
+  String notifCompleteBody(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString videos downloaded';
   }
 
   @override
-  String get notifErrorTitle => 'Lesson download failed';
+  String get notifErrorTitle => 'Some videos failed to download';
 
   @override
-  String notifErrorBody(String token) {
-    return '$token failed';
+  String notifErrorBody(int failed, int total) {
+    final intl.NumberFormat failedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String failedString = failedNumberFormat.format(failed);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$failedString of $totalString videos failed';
   }
 }

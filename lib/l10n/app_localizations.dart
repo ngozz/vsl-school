@@ -188,6 +188,18 @@ abstract class AppLocalizations {
   /// **'Áp dụng tốc độ đã chọn cho video kế tiếp'**
   String get rememberSpeedHint;
 
+  /// No description provided for @autoPlayNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự động phát phần tiếp theo'**
+  String get autoPlayNext;
+
+  /// No description provided for @autoPlayNextHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi một phần kết thúc, chuyển ngay sang phần sau'**
+  String get autoPlayNextHint;
+
   /// No description provided for @settingsDownloads.
   ///
   /// In vi, this message translates to:
@@ -270,6 +282,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đã bắt đầu tải {count} video…'**
   String downloadStarted(int count);
+
+  /// In-app prompt at startup when a download-all of an earlier run was cut short (the app was closed); shown with a Resume action.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải toàn bộ bị gián đoạn — còn {count} video. Tiếp tục?'**
+  String downloadAllInterrupted(int count);
+
+  /// Action that resumes an interrupted download-all.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục'**
+  String get resume;
 
   /// No description provided for @deletedVideos.
   ///
@@ -355,6 +379,12 @@ abstract class AppLocalizations {
   /// **'Tải bài này về máy'**
   String get downloadLesson;
 
+  /// Tooltip of the small download-state ring on a home lesson tile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tải {done}/{total} video'**
+  String tilePartlyDownloaded(int done, int total);
+
   /// No description provided for @bannerDeleting.
   ///
   /// In vi, this message translates to:
@@ -439,6 +469,12 @@ abstract class AppLocalizations {
   /// **'Tiếp tục'**
   String get continueLabel;
 
+  /// Shown instead of starting a download while the device has no connection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có kết nối mạng. Hãy kết nối rồi thử lại.'**
+  String get offline;
+
   /// No description provided for @lessonDownloadTitle.
   ///
   /// In vi, this message translates to:
@@ -450,6 +486,24 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'{done}/{total} video — {doneSize} / {totalSize}'**
   String lessonProgress(int done, int total, String doneSize, String totalSize);
+
+  /// Error state of the iOS lesson-download dialog.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được {count} video. Kiểm tra kết nối rồi thử lại.'**
+  String lessonDownloadFailed(int count);
+
+  /// No description provided for @retry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lại'**
+  String get retry;
+
+  /// No description provided for @close.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng'**
+  String get close;
 
   /// No description provided for @updateTitle.
   ///
@@ -547,6 +601,18 @@ abstract class AppLocalizations {
   /// **'Toàn màn hình'**
   String get fullscreen;
 
+  /// Button over the player when a lesson part has ended.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phần tiếp theo'**
+  String get nextPart;
+
+  /// No description provided for @videoError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không phát được video này.'**
+  String get videoError;
+
   /// No description provided for @onboardingSkip.
   ///
   /// In vi, this message translates to:
@@ -613,41 +679,41 @@ abstract class AppLocalizations {
   /// **'Nội dung, video và phụ đề từ cổng Ký hiệu Việt Nam quốc gia: “App Khiem Thinh” (qipedc.moet.gov.vn) — Trung tâm Ký hiệu Việt Nam / Bộ Giáo dục và Đào tạo. Ứng dụng dùng làm cá nhân, không phải tác phẩm gốc. Chúc học tốt!'**
   String get introSourceBody;
 
-  /// Android download notification title while a batch runs.
+  /// Android notification channel for batch downloads (shown in system settings).
   ///
   /// In vi, this message translates to:
-  /// **'Đang tải trong nền'**
-  String get notifRunningTitle;
+  /// **'Tải video'**
+  String get notifChannelName;
 
-  /// No description provided for @notifRunningBody.
+  /// Batch download notification title (Android) and Live Activity title (iOS 26+).
   ///
   /// In vi, this message translates to:
-  /// **'{total} video (~{size})'**
-  String notifRunningBody(int total, String size);
+  /// **'Đang tải video'**
+  String get notifRunningTitle;
 
   /// No description provided for @notifCompleteTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Hoàn tất tải'**
+  /// **'Đã tải xong'**
   String get notifCompleteTitle;
 
-  /// Android notification body at 100%.
+  /// Android notification body when a batch finished without failures.
   ///
   /// In vi, this message translates to:
-  /// **'Đã tải xong {token} video'**
-  String notifCompleteBody(String token);
+  /// **'Đã tải {count} video về máy'**
+  String notifCompleteBody(int count);
 
   /// No description provided for @notifErrorTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Lỗi tải bài học'**
+  /// **'Một số video chưa tải được'**
   String get notifErrorTitle;
 
-  /// Android notification body when downloads failed.
+  /// Android notification body when some videos of a batch failed.
   ///
   /// In vi, this message translates to:
-  /// **'{token} lỗi'**
-  String notifErrorBody(String token);
+  /// **'{failed}/{total} video tải không thành công'**
+  String notifErrorBody(int failed, int total);
 }
 
 class _AppLocalizationsDelegate

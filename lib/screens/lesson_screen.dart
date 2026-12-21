@@ -22,8 +22,14 @@ class LessonScreen extends StatefulWidget {
 
 class _LessonScreenState extends State<LessonScreen> {
   List<LessonSegment> _segments = const [];
+  List<OutlineRole> _roles = const [];
   int _index = 0;
   bool _loading = true;
+
+  /// Bumped when a tapped row plays the video that is already loaded (level-0
+  /// headers share their first sub-row's video): the player then restarts
+  /// it instead of ignoring the tap.
+  int _restartToken = 0;
 
   @override
   void initState() {
@@ -32,9 +38,27 @@ class _LessonScreenState extends State<LessonScreen> {
       if (!mounted) return;
       setState(() {
         _segments = s;
+        _roles = outlineRoles(s);
         _loading = false;
       });
     });
+  }
+
+  /// Plays row [i]; a row with the video already loaded restarts it.
+  void _select(int i) => setState(() {
+        if (_segments[i].video == _segments[_index].video) _restartToken++;
+        _index = i;
+      });
+
+  /// The next row that plays a different video, or null at the end. A
+  /// section header shares its video with its first sub-row, so that row is
+  /// skipped instead of playing the same part twice.
+  int? get _nextIndex {
+    final current = _segments[_index].video;
+    for (var i = _index + 1; i < _segments.length; i++) {
+      if (_segments[i].video != current) return i;
+    }
+    return null;
   }
 
   Set<String> get _videoNames => {for (final s in _segments) s.video};
@@ -59,7 +83,13 @@ class _LessonScreenState extends State<LessonScreen> {
     if (!await DownloadDialogs.ensureNetworkOk(context, dl, bytes)) return;
     if (!mounted) return;
     final n = dl.enqueueAll(entries);
-    _snack(context.l10n.downloadStarted(n));
+    if (n > 0) {
+      _snack(context.l10n.downloadStarted(n));
+    } else if (dl.allDownloaded(_videoNames)) {
+      // Everything landed (or was queued elsewhere) while the dialogs were
+      // open: nothing new started, so no "started 0 videos".
+      _snack(context.l10n.lessonDownloaded);
+    }
   }
 
   void _snack(String msg) {
@@ -67,8 +97,13 @@ class _LessonScreenState extends State<LessonScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  /// Already here, downloading (or verifying), or waiting in the queue.
   bool _isSafeToSkip(String name) =>
-      App.downloads.hasPlayableLocal(name) || App.downloads.isBusy(name);
+      App.downloads.hasPlayableLocal(name) || _inFlight(name);
+
+  /// Downloading, verifying or queued: the lesson shows progress + cancel.
+  bool _inFlight(String name) =>
+      App.downloads.isBusy(name) || App.downloads.isPending(name);
 
   @override
   Widget build(BuildContext context) {
@@ -103,8 +138,9 @@ class _LessonScreenState extends State<LessonScreen> {
                 }
                 // While downloading, the button doubles as the cancel
                 // action (already-downloaded segments are kept).
-                if (names.any((n) => App.downloads.isBusy(n))) {
-                  final progress = App.downloads.lessonProgress(names);
+                if (names.any(_inFlight)) {
+                  final progress =
+                      App.downloads.lessonProgress(names).clamp(0.0, 1.0);
                   return Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -151,6 +187,16 @@ class _LessonScreenState extends State<LessonScreen> {
                                 'data/videos/${_segments[_index].video}.mp4',
                             captionAsset:
                                 'data/srt/${_segments[_index].video}.srt',
+                            restartToken: _restartToken,
+                            onNext: switch (_nextIndex) {
+                              final next? => () => _select(next),
+                              null => null,
+                            },
+                            // Lite on Android/iOS: the error view offers
+                            // the same download as the app bar button.
+                            onDownload: App.downloads.active
+                                ? _downloadLesson
+                                : null,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -162,63 +208,63 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
+  /// Outline rows: level-"0" rows read as section headers (bold, no card
+  /// until selected), the rows of a section are indented under it. The text
+  /// carries its own numbering ("3.", "a."), so no number badge.
   Widget _outlineList(ThemeData theme, bool english) {
     return ListView.builder(
       itemCount: _segments.length,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemBuilder: (context, i) {
         final sel = i == _index;
+        final role = i < _roles.length ? _roles[i] : OutlineRole.item;
+        final section = role == OutlineRole.section;
+        final scheme = theme.colorScheme;
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 3),
+          padding: EdgeInsets.only(
+            left: role == OutlineRole.child ? 20 : 0,
+            top: section && i > 0 ? 8 : 3,
+            bottom: 3,
+          ),
           child: Material(
             color: sel
-                ? theme.colorScheme.primaryContainer
-                : theme.colorScheme.surface,
+                ? scheme.primaryContainer
+                : section
+                    ? Colors.transparent
+                    : scheme.surface,
             borderRadius: BorderRadius.circular(12),
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
-              onTap: () => setState(() => _index = i),
+              onTap: () => _select(i),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 52),
+                constraints: BoxConstraints(minHeight: section ? 44 : 52),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 child: Row(
                   children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: sel
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.surfaceContainerHighest,
-                      ),
-                      child: Text('${i + 1}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: sel
-                                ? theme.colorScheme.onPrimary
-                                : theme.colorScheme.onSurfaceVariant,
-                          )),
-                    ),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         _segments[i].displayContent(english: english),
-                        maxLines: 2,
+                        maxLines: section ? 3 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                        ),
+                        style: section
+                            ? theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: sel
+                                    ? scheme.onPrimaryContainer
+                                    : scheme.primary,
+                              )
+                            : theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight:
+                                    sel ? FontWeight.w700 : FontWeight.w500,
+                              ),
                       ),
                     ),
                     if (sel)
                       Padding(
                         padding: const EdgeInsets.only(left: 8),
                         child: Icon(Icons.play_arrow_rounded,
-                            color: theme.colorScheme.primary),
+                            color: scheme.primary),
                       ),
                   ],
                 ),

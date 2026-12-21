@@ -124,9 +124,7 @@ class _VslSchoolAppState extends State<VslSchoolApp> {
   @override
   void initState() {
     super.initState();
-    App.settings.load().then((_) {
-      if (mounted) setState(() {}); // apply persisted theme after load
-    });
+    // Settings are already loaded: main() awaits them before runApp.
     App.settings.addListener(_onSettings);
   }
 
@@ -162,6 +160,7 @@ class _VslSchoolAppState extends State<VslSchoolApp> {
 class App {
   static final settings = SettingsService();
   static final lessons = LessonService();
-  static final downloads = DownloadService();
-  static final updates = UpdateService();
+  static final downloads =
+      DownloadService(referencedVideos: () => lessons.referencedVideos());
+  static final updates = UpdateService(downloads);
 }

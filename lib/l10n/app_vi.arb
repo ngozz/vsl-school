@@ -35,6 +35,8 @@
 
   "rememberSpeed": "Ghi nhớ tốc độ phát",
   "rememberSpeedHint": "Áp dụng tốc độ đã chọn cho video kế tiếp",
+  "autoPlayNext": "Tự động phát phần tiếp theo",
+  "autoPlayNextHint": "Khi một phần kết thúc, chuyển ngay sang phần sau",
 
   "settingsDownloads": "Tải xuống & cập nhật",
   "downloadedSummary": "Đã tải: {lessons}/{lessonsTotal} bài ({videos} video, {size})",
@@ -68,6 +70,17 @@
     "placeholders": {
       "count": { "type": "int", "format": "decimalPattern" }
     }
+  },
+  "downloadAllInterrupted": "Tải toàn bộ bị gián đoạn — còn {count} video. Tiếp tục?",
+  "@downloadAllInterrupted": {
+    "description": "In-app prompt at startup when a download-all of an earlier run was cut short (the app was closed); shown with a Resume action.",
+    "placeholders": {
+      "count": { "type": "int", "format": "decimalPattern" }
+    }
+  },
+  "resume": "Tiếp tục",
+  "@resume": {
+    "description": "Action that resumes an interrupted download-all."
   },
   "deletedVideos": "Đã xoá {count} video.",
   "@deletedVideos": {
@@ -106,6 +119,14 @@
   "downloadedBadge": "Đã tải về máy",
   "cancelDownload": "Huỷ tải",
   "downloadLesson": "Tải bài này về máy",
+  "tilePartlyDownloaded": "Đã tải {done}/{total} video",
+  "@tilePartlyDownloaded": {
+    "description": "Tooltip of the small download-state ring on a home lesson tile.",
+    "placeholders": {
+      "done": { "type": "int", "format": "decimalPattern" },
+      "total": { "type": "int", "format": "decimalPattern" }
+    }
+  },
 
   "bannerDeleting": "Đang xoá {done}/{total} video…",
   "@bannerDeleting": {
@@ -151,6 +172,10 @@
     }
   },
   "continueLabel": "Tiếp tục",
+  "offline": "Không có kết nối mạng. Hãy kết nối rồi thử lại.",
+  "@offline": {
+    "description": "Shown instead of starting a download while the device has no connection."
+  },
 
   "lessonDownloadTitle": "Đang tải bài học",
   "lessonProgress": "{done}/{total} video — {doneSize} / {totalSize}",
@@ -163,6 +188,15 @@
       "totalSize": { "type": "String" }
     }
   },
+  "lessonDownloadFailed": "Không tải được {count} video. Kiểm tra kết nối rồi thử lại.",
+  "@lessonDownloadFailed": {
+    "description": "Error state of the iOS lesson-download dialog.",
+    "placeholders": {
+      "count": { "type": "int", "format": "decimalPattern" }
+    }
+  },
+  "retry": "Thử lại",
+  "close": "Đóng",
 
   "updateTitle": "Có bản cập nhật nội dung",
   "updateChanged": "{count} video thay đổi",
@@ -216,6 +250,11 @@
   "playbackSpeed": "Tốc độ phát",
   "exitFullscreen": "Thu nhỏ",
   "fullscreen": "Toàn màn hình",
+  "nextPart": "Phần tiếp theo",
+  "@nextPart": {
+    "description": "Button over the player when a lesson part has ended."
+  },
+  "videoError": "Không phát được video này.",
 
   "onboardingSkip": "Bỏ qua",
   "onboardingNext": "Tiếp tục",
@@ -232,39 +271,29 @@
   "introSourceTitle": "Nguồn dữ liệu",
   "introSourceBody": "Nội dung, video và phụ đề từ cổng Ký hiệu Việt Nam quốc gia: “App Khiem Thinh” (qipedc.moet.gov.vn) — Trung tâm Ký hiệu Việt Nam / Bộ Giáo dục và Đào tạo. Ứng dụng dùng làm cá nhân, không phải tác phẩm gốc. Chúc học tốt!",
 
-  "notifRunningTitle": "Đang tải trong nền",
+  "notifChannelName": "Tải video",
+  "@notifChannelName": {
+    "description": "Android notification channel for batch downloads (shown in system settings)."
+  },
+  "notifRunningTitle": "Đang tải video",
   "@notifRunningTitle": {
-    "description": "Android download notification title while a batch runs."
+    "description": "Batch download notification title (Android) and Live Activity title (iOS 26+)."
   },
-  "notifRunningBody": "{total} video (~{size})",
-  "@notifRunningBody": {
-    "placeholders": {
-      "total": { "type": "int", "format": "decimalPattern" },
-      "size": { "type": "String" }
-    }
-  },
-  "notifCompleteTitle": "Hoàn tất tải",
-  "notifCompleteBody": "Đã tải xong {token} video",
+  "notifCompleteTitle": "Đã tải xong",
+  "notifCompleteBody": "Đã tải {count} video về máy",
   "@notifCompleteBody": {
-    "description": "Android notification body at 100%.",
+    "description": "Android notification body when a batch finished without failures.",
     "placeholders": {
-      "token": {
-        "type": "String",
-        "example": "{numFinished}",
-        "description": "background_downloader placeholder, passed through verbatim."
-      }
+      "count": { "type": "int", "format": "decimalPattern" }
     }
   },
-  "notifErrorTitle": "Lỗi tải bài học",
-  "notifErrorBody": "{token} lỗi",
+  "notifErrorTitle": "Một số video chưa tải được",
+  "notifErrorBody": "{failed}/{total} video tải không thành công",
   "@notifErrorBody": {
-    "description": "Android notification body when downloads failed.",
+    "description": "Android notification body when some videos of a batch failed.",
     "placeholders": {
-      "token": {
-        "type": "String",
-        "example": "{numFailed}",
-        "description": "background_downloader placeholder, passed through verbatim."
-      }
+      "failed": { "type": "int", "format": "decimalPattern" },
+      "total": { "type": "int", "format": "decimalPattern" }
     }
   }
 }
