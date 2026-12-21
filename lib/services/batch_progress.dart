@@ -143,7 +143,7 @@ class BatchProgress {
     this.continued,
     Duration notifyInterval = const Duration(seconds: 1),
     Duration taskInterval = const Duration(milliseconds: 250),
-    this.heartbeat = const Duration(seconds: 60),
+    this.heartbeat = const Duration(seconds: 5),
     this.minContinuedFiles = 20,
     AppLocalizations Function()? strings,
   }) : _strings = strings ?? _currentStrings {
@@ -332,8 +332,9 @@ class BatchProgress {
 /// low-importance, silent channel.
 ///
 /// The running notification is ongoing and carries `timeoutAfter`, re-applied
-/// on every post: if the process dies it vanishes within two minutes instead
-/// of going stale. The cancel action uses `showsUserInterface`: the plugin
+/// on every post (refreshed every 5 s): if the process dies or stalls it
+/// vanishes within 30 seconds instead of going stale. The cancel action uses
+/// `showsUserInterface`: the plugin
 /// delivers such taps to the running isolate (the app comes to the front);
 /// actions without it would only reach a fresh background isolate.
 class AndroidBatchNotifier implements BatchNotifier {
@@ -344,7 +345,7 @@ class AndroidBatchNotifier implements BatchNotifier {
   static const _channelId = 'downloads';
   static const _icon = 'ic_stat_download'; // res/drawable, kept in keep.xml
   static const _cancelAction = 'cancel_batch';
-  static const _timeoutMs = 120000;
+  static const _timeoutMs = 30000;
 
   final AppLocalizations Function() _strings;
   final FlutterLocalNotificationsPlugin _plugin =

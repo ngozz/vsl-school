@@ -157,10 +157,10 @@ void main() {
 
     testWidgets('heartbeat re-posts an unchanged batch', (tester) async {
       p.update(read);
-      await tester.pump(const Duration(seconds: 61));
+      await tester.pump(const Duration(seconds: 6));
       expect(n.calls, ['running 0/10 · 0/10 MB', 'running 0/10 · 0/10 MB']);
       p.clear();
-      await tester.pump(const Duration(seconds: 61));
+      await tester.pump(const Duration(seconds: 6));
       expect(n.calls, hasLength(3));
     });
 
