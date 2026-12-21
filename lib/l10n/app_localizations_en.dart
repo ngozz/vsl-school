@@ -75,19 +75,7 @@ class AppLocalizationsEn extends AppLocalizations {
     int videos,
     String size,
   ) {
-    final intl.NumberFormat lessonsNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String lessonsString = lessonsNumberFormat.format(lessons);
-    final intl.NumberFormat lessonsTotalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String lessonsTotalString = lessonsTotalNumberFormat.format(
-      lessonsTotal,
-    );
-    final intl.NumberFormat videosNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String videosString = videosNumberFormat.format(videos);
-
-    return 'Downloaded: $lessonsString/$lessonsTotalString lessons ($videosString videos, $size)';
+    return 'Downloaded: $lessons/$lessonsTotal lessons ($videos videos, $size)';
   }
 
   @override
@@ -110,11 +98,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lessonCount(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Lessons: $countString';
+    return 'Lessons: $count';
   }
 
   @override
@@ -129,20 +113,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String downloadStarted(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Started downloading $countString videos…';
+    return 'Started downloading $count videos…';
   }
 
   @override
   String downloadAllInterrupted(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Download all was interrupted — $countString videos left. Resume?';
+    return 'Download all was interrupted — $count videos left. Resume?';
   }
 
   @override
@@ -150,11 +126,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deletedVideos(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Deleted $countString videos.';
+    return 'Deleted $count videos.';
   }
 
   @override
@@ -202,28 +174,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tilePartlyDownloaded(int done, int total) {
-    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
-      localeName,
-    );
-    final String doneString = doneNumberFormat.format(done);
-    final intl.NumberFormat totalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String totalString = totalNumberFormat.format(total);
-
-    return '$doneString/$totalString videos downloaded';
+    return '$done/$total videos downloaded';
   }
 
   @override
   String bannerDeleting(int done, int total) {
-    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
-      localeName,
-    );
-    final String doneString = doneNumberFormat.format(done);
-    final intl.NumberFormat totalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String totalString = totalNumberFormat.format(total);
-
-    return 'Deleting $doneString/$totalString videos…';
+    return 'Deleting $done/$total videos…';
   }
 
   @override
@@ -231,15 +187,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bannerDownloading(int done, int total) {
-    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
-      localeName,
-    );
-    final String doneString = doneNumberFormat.format(done);
-    final intl.NumberFormat totalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String totalString = totalNumberFormat.format(total);
-
-    return 'Downloading $doneString/$totalString videos…';
+    return 'Downloading $done/$total videos…';
   }
 
   @override
@@ -250,11 +198,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteBody(int count, String size) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Delete $countString downloaded videos (~$size)? Videos will stream from the CDN.';
+    return 'Delete $count downloaded videos (~$size)? Videos will stream from the CDN.';
   }
 
   @override
@@ -265,11 +209,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String batchBody(int count, String size) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Will download $countString videos (~$size).\nWi-Fi recommended. Continue?';
+    return 'Will download $count videos (~$size).\nWi-Fi recommended. Continue?';
   }
 
   @override
@@ -302,24 +242,12 @@ class AppLocalizationsEn extends AppLocalizations {
     String doneSize,
     String totalSize,
   ) {
-    final intl.NumberFormat doneNumberFormat = intl.NumberFormat.decimalPattern(
-      localeName,
-    );
-    final String doneString = doneNumberFormat.format(done);
-    final intl.NumberFormat totalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String totalString = totalNumberFormat.format(total);
-
-    return '$doneString/$totalString videos — $doneSize / $totalSize';
+    return '$done/$total videos — $doneSize / $totalSize';
   }
 
   @override
   String lessonDownloadFailed(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString videos could not be downloaded. Check the connection and try again.';
+    return '$count videos could not be downloaded. Check the connection and try again.';
   }
 
   @override
@@ -333,29 +261,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateChanged(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString videos changed';
+    return '$count videos changed';
   }
 
   @override
   String updateRemoved(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString videos removed';
+    return '$count videos removed';
   }
 
   @override
   String updateMore(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '… and $countString more lessons';
+    return '… and $count more lessons';
   }
 
   @override
@@ -368,11 +284,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateTotal(int files, String size) {
-    final intl.NumberFormat filesNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String filesString = filesNumberFormat.format(files);
-
-    return 'Total: $filesString videos (~$size). Update to get the latest.';
+    return 'Total: $files videos (~$size). Update to get the latest.';
   }
 
   @override
@@ -380,11 +292,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateStarted(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return 'Re-downloading $countString updated videos…';
+    return 'Re-downloading $count updated videos…';
   }
 
   @override
@@ -461,11 +369,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String notifCompleteBody(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    return '$countString videos downloaded';
+    return '$count videos downloaded';
   }
 
   @override
@@ -473,13 +377,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String notifErrorBody(int failed, int total) {
-    final intl.NumberFormat failedNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String failedString = failedNumberFormat.format(failed);
-    final intl.NumberFormat totalNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String totalString = totalNumberFormat.format(total);
-
-    return '$failedString of $totalString videos failed';
+    return '$failed of $total videos failed';
   }
 }

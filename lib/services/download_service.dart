@@ -207,10 +207,11 @@ class LessonDiff {
 /// (and cancels) quiet — concurrency alone is already bounded by the plugin's
 /// native holding queue.
 ///
-/// When the app is backgrounded a bounded [_flushWindow] of the pending list
-/// is handed to the native queue (all of it on iOS, where the Dart isolate is
-/// suspended); the native holding queue drips those at [_maxConcurrent] and
-/// the Dart side keeps refilling while the process lives.
+/// When the app is backgrounded the whole pending list is handed to the
+/// native queue: the Dart side gets no download updates while backgrounded
+/// (so it cannot refill), and the native holding queue drips the tasks at
+/// [_maxConcurrent] on its own. The plugin posts no notifications, so a large
+/// native queue no longer schedules notification jobs per task.
 class DownloadService extends ChangeNotifier with WidgetsBindingObserver {
   /// [referencedVideos] lists the videos some lesson plays (see
   /// [remainingEntries]); it is read at startup only when a download-all of
@@ -224,10 +225,6 @@ class DownloadService extends ChangeNotifier with WidgetsBindingObserver {
   static const _taskGroup = 'vsl_downloads';
   static const _maxConcurrent = 3;
 
-  /// How many tasks may be registered with the native queue at once (about
-  /// three times the concurrency: enough headroom to never starve, small
-  /// enough that a cancel is a handful of ids).
-  static const _flushWindow = 9;
 
   /// Visual minimum for the "Đang huỷ…" state, so a fast cancel still reads
   /// as feedback instead of a flicker.
@@ -958,13 +955,14 @@ class DownloadService extends ChangeNotifier with WidgetsBindingObserver {
   /// Called when the app is backgrounded: hand the pending list to the native
   /// queue so downloads continue after the Dart isolate is suspended.
   ///
-  /// Android flushes at most [_flushWindow] tasks — the Dart side keeps
-  /// refilling while the process lives, and a later cancel only has to touch
-  /// that window. iOS flushes everything, because the isolate is suspended
-  /// and nothing else can refill.
+  /// Everything is flushed, on Android too: backgrounded, the Dart side
+  /// receives no task updates and cannot refill a partial window (downloads
+  /// stalled until the app was reopened). The native holding queue keeps
+  /// concurrency at [_maxConcurrent], and if the process dies, the plugin's
+  /// task tracking reschedules the rest on the next start.
   void _flushPendingToNative() {
     if (_pending.isEmpty) return;
-    final limit = Platform.isIOS ? _pending.length : _flushWindow;
+    final limit = _pending.length;
     final tasks = <DownloadTask>[];
     while (_pending.isNotEmpty && tasks.length < limit) {
       final e = _pending.removeFirst();

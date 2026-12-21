@@ -43,9 +43,9 @@
   "@downloadedSummary": {
     "description": "How much of the catalogue is stored locally.",
     "placeholders": {
-      "lessons": { "type": "int", "format": "decimalPattern" },
-      "lessonsTotal": { "type": "int", "format": "decimalPattern" },
-      "videos": { "type": "int", "format": "decimalPattern" },
+      "lessons": { "type": "int" },
+      "lessonsTotal": { "type": "int" },
+      "videos": { "type": "int" },
       "size": { "type": "String" }
     }
   },
@@ -58,7 +58,7 @@
   "lessonCount": "Số bài học: {count}",
   "@lessonCount": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "dataCredit": "Nội dung bài học từ “App Khiem Thinh” (qipedc.moet.gov.vn).",
@@ -68,14 +68,14 @@
   "downloadStarted": "Đã bắt đầu tải {count} video…",
   "@downloadStarted": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "downloadAllInterrupted": "Tải toàn bộ bị gián đoạn — còn {count} video. Tiếp tục?",
   "@downloadAllInterrupted": {
     "description": "In-app prompt at startup when a download-all of an earlier run was cut short (the app was closed); shown with a Resume action.",
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "resume": "Tiếp tục",
@@ -85,7 +85,7 @@
   "deletedVideos": "Đã xoá {count} video.",
   "@deletedVideos": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "updateCheckFailed": "Không thể kiểm tra: {error}",
@@ -123,24 +123,24 @@
   "@tilePartlyDownloaded": {
     "description": "Tooltip of the small download-state ring on a home lesson tile.",
     "placeholders": {
-      "done": { "type": "int", "format": "decimalPattern" },
-      "total": { "type": "int", "format": "decimalPattern" }
+      "done": { "type": "int" },
+      "total": { "type": "int" }
     }
   },
 
   "bannerDeleting": "Đang xoá {done}/{total} video…",
   "@bannerDeleting": {
     "placeholders": {
-      "done": { "type": "int", "format": "decimalPattern" },
-      "total": { "type": "int", "format": "decimalPattern" }
+      "done": { "type": "int" },
+      "total": { "type": "int" }
     }
   },
   "bannerCanceling": "Đang huỷ tải…",
   "bannerDownloading": "Đang tải {done}/{total} video…",
   "@bannerDownloading": {
     "placeholders": {
-      "done": { "type": "int", "format": "decimalPattern" },
-      "total": { "type": "int", "format": "decimalPattern" }
+      "done": { "type": "int" },
+      "total": { "type": "int" }
     }
   },
   "cancel": "Huỷ",
@@ -149,7 +149,7 @@
   "deleteBody": "Xoá {count} video đã tải (~{size})? Video sẽ phát trực tuyến từ CDN.",
   "@deleteBody": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" },
+      "count": { "type": "int" },
       "size": { "type": "String" }
     }
   },
@@ -158,7 +158,7 @@
   "batchBody": "Sẽ tải {count} video (~{size}).\nNên dùng Wi-Fi. Tiếp tục?",
   "@batchBody": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" },
+      "count": { "type": "int" },
       "size": { "type": "String" }
     }
   },
@@ -182,8 +182,8 @@
   "@lessonProgress": {
     "description": "Live counters inside the iOS lesson-download dialog.",
     "placeholders": {
-      "done": { "type": "int", "format": "decimalPattern" },
-      "total": { "type": "int", "format": "decimalPattern" },
+      "done": { "type": "int" },
+      "total": { "type": "int" },
       "doneSize": { "type": "String" },
       "totalSize": { "type": "String" }
     }
@@ -192,7 +192,7 @@
   "@lessonDownloadFailed": {
     "description": "Error state of the iOS lesson-download dialog.",
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "retry": "Thử lại",
@@ -202,19 +202,19 @@
   "updateChanged": "{count} video thay đổi",
   "@updateChanged": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "updateRemoved": "{count} video bỏ",
   "@updateRemoved": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "updateMore": "… và {count} bài khác",
   "@updateMore": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "updateLessonLine": "{lesson}: {detail}",
@@ -231,7 +231,7 @@
   "updateTotal": "Tổng: {files} video (~{size}). Cập nhật để dùng bản mới nhất.",
   "@updateTotal": {
     "placeholders": {
-      "files": { "type": "int", "format": "decimalPattern" },
+      "files": { "type": "int" },
       "size": { "type": "String" }
     }
   },
@@ -239,7 +239,7 @@
   "updateStarted": "Đang tải lại {count} video cập nhật…",
   "@updateStarted": {
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
 
@@ -284,7 +284,7 @@
   "@notifCompleteBody": {
     "description": "Android notification body when a batch finished without failures.",
     "placeholders": {
-      "count": { "type": "int", "format": "decimalPattern" }
+      "count": { "type": "int" }
     }
   },
   "notifErrorTitle": "Một số video chưa tải được",
@@ -292,8 +292,8 @@
   "@notifErrorBody": {
     "description": "Android notification body when some videos of a batch failed.",
     "placeholders": {
-      "failed": { "type": "int", "format": "decimalPattern" },
-      "total": { "type": "int", "format": "decimalPattern" }
+      "failed": { "type": "int" },
+      "total": { "type": "int" }
     }
   }
 }
