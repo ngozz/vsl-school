@@ -210,10 +210,12 @@ The web artifact is also **deployed to GitHub Pages** automatically on each
 `main` build (base path is baked at build time so it works under `/<repo>/`),
 at `https://ngozz.github.io/vsl-school/`.
 
-**Versioning.** The version name comes from `pubspec.yaml`
-(`version: 1.1.0+1`; bump the name by hand). CI sets the build number to the
-highest `build-<N>` tag + 1, so it only grows with successful builds: plain
-pushes and failed builds don't use one up. The APK, the IPA and the
+**Versioning.** `pubspec.yaml` sets the first two numbers of the version
+(`version: 1.1.0+1` means 1.1; bump them by hand for 1.2 or 2.0). CI sets the
+third number to one more than the highest released `1.1.x` (back to `.0`
+after a bump), and the build number `<N>` to the highest `build-<N>` tag + 1.
+Both only grow with successful builds: plain pushes and failed builds don't
+use one up, because a release is only created when every build job passed. The APK, the IPA and the
 SideStore/AltStore source all carry the same `<version> (<N>)`, which is what
 lets SideStore/AltStore offer updates. GitHub Pages is deployed only after
 the release exists, so the source never points at an older IPA.

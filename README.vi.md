@@ -203,10 +203,12 @@ Bản web cũng được **triển khai lên GitHub Pages** tự động mỗi l
 `main` (base path được ném vào lúc build nên chạy được dưới `/<repo>/`), tại
 `https://ngozz.github.io/vsl-school/`.
 
-**Đánh số phiên bản.** Tên phiên bản lấy từ `pubspec.yaml`
-(`version: 1.1.0+1`; tự tăng tên khi cần). CI đặt số build bằng tag
-`build-<N>` lớn nhất + 1, nên số này chỉ tăng khi build thành công: push
-thường và build lỗi không làm tăng số. APK, IPA và nguồn SideStore/AltStore
+**Đánh số phiên bản.** `pubspec.yaml` đặt hai số đầu của phiên bản
+(`version: 1.1.0+1` nghĩa là 1.1; tự tăng khi cần lên 1.2 hay 2.0). CI đặt số
+thứ ba bằng số `1.1.x` lớn nhất đã phát hành + 1 (về `.0` sau khi tăng hai số
+đầu), và số build `<N>` bằng tag `build-<N>` lớn nhất + 1. Cả hai chỉ tăng khi
+build thành công: push thường và build lỗi không làm tăng số, vì release chỉ
+được tạo khi mọi job build đều đạt. APK, IPA và nguồn SideStore/AltStore
 đều mang cùng `<phiên bản> (<N>)`, nhờ vậy SideStore/AltStore mới đề xuất cập
 nhật được. GitHub Pages chỉ được triển khai sau khi release đã tạo xong, nên
 nguồn không bao giờ trỏ tới IPA cũ hơn.

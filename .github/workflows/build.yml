@@ -58,12 +58,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$GITHUB_SHA" --jq .content \
-            | base64 -d | sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' | head -1)"
-          if [[ -z "$version" ]]; then
+          # pubspec.yaml sets major.minor by hand; the patch is one more than
+          # the highest <major>.<minor>.<patch> already released (a release
+          # exists only for a fully successful build), or 0 after a bump.
+          base="$(gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$GITHUB_SHA" --jq .content \
+            | base64 -d | sed -n 's/^version: *\([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)"
+          if [[ -z "$base" ]]; then
             echo "::error::No version found in pubspec.yaml"
             exit 1
           fi
+          patch="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].name' \
+            | sed -n "s/.* ${base//./\\.}\.\([0-9][0-9]*\) (.*/\1/p" | sort -n | tail -1)"
+          version="$base.$(( ${patch:--1} + 1 ))"
           last="$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name' \
             | sed -n 's/^build-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)"
           number=$(( ${last:-0} + 1 ))
