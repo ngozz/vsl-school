@@ -697,7 +697,7 @@ abstract class AppLocalizations {
   /// **'Đã tải xong'**
   String get notifCompleteTitle;
 
-  /// Android notification body when a batch finished without failures.
+  /// Notification body when a batch finished without failures (Android; iOS when it ended in the background).
   ///
   /// In vi, this message translates to:
   /// **'Đã tải {count} video về máy'**
@@ -709,11 +709,23 @@ abstract class AppLocalizations {
   /// **'Một số video chưa tải được'**
   String get notifErrorTitle;
 
-  /// Android notification body when some videos of a batch failed.
+  /// Notification body when some videos of a batch failed (Android; iOS when it ended in the background).
   ///
   /// In vi, this message translates to:
   /// **'{failed}/{total} video tải không thành công'**
   String notifErrorBody(int failed, int total);
+
+  /// Settings footer: app version name and build number.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên bản {version} ({build})'**
+  String appVersion(String version, String build);
+
+  /// Android SnackBar after a resume when a batch download made no progress in the background while online.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải xuống có vẻ bị dừng khi ứng dụng chạy nền. Nếu bạn dùng ứng dụng tường lửa/VPN (như Rethink DNS), hãy cho phép ứng dụng này dùng mạng khi chạy nền.'**
+  String get backgroundStallHint;
 }
 
 class _AppLocalizationsDelegate

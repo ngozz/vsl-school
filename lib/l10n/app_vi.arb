@@ -282,7 +282,7 @@
   "notifCompleteTitle": "Đã tải xong",
   "notifCompleteBody": "Đã tải {count} video về máy",
   "@notifCompleteBody": {
-    "description": "Android notification body when a batch finished without failures.",
+    "description": "Notification body when a batch finished without failures (Android; iOS when it ended in the background).",
     "placeholders": {
       "count": { "type": "int" }
     }
@@ -290,10 +290,22 @@
   "notifErrorTitle": "Một số video chưa tải được",
   "notifErrorBody": "{failed}/{total} video tải không thành công",
   "@notifErrorBody": {
-    "description": "Android notification body when some videos of a batch failed.",
+    "description": "Notification body when some videos of a batch failed (Android; iOS when it ended in the background).",
     "placeholders": {
       "failed": { "type": "int" },
       "total": { "type": "int" }
     }
+  },
+  "appVersion": "Phiên bản {version} ({build})",
+  "@appVersion": {
+    "description": "Settings footer: app version name and build number.",
+    "placeholders": {
+      "version": { "type": "String" },
+      "build": { "type": "String" }
+    }
+  },
+  "backgroundStallHint": "Tải xuống có vẻ bị dừng khi ứng dụng chạy nền. Nếu bạn dùng ứng dụng tường lửa/VPN (như Rethink DNS), hãy cho phép ứng dụng này dùng mạng khi chạy nền.",
+  "@backgroundStallHint": {
+    "description": "Android SnackBar after a resume when a batch download made no progress in the background while online."
   }
 }

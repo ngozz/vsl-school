@@ -19,6 +19,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       should_run: ${{ steps.trigger.outputs.should_run }}
+      version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.version.outputs.build_number }}
+      previous_tag: ${{ steps.version.outputs.previous_tag }}
     steps:
       - name: Check commit marker
         id: trigger
@@ -38,6 +41,34 @@ jobs:
             echo "should_run=false" >> "$GITHUB_OUTPUT"
             echo "Push message missing [build]: skipping builds."
           fi
+
+      # Version name: pubspec.yaml (bump it by hand, e.g. 1.1.0 -> 1.2.0).
+      # Build number: the highest build-N release tag + 1. A tag is only
+      # created by a fully successful run (the release job), so plain pushes
+      # and failed builds never use up a number, and it only ever grows
+      # (Android versionCode, SideStore/AltStore update checks).
+      - name: Compute version
+        id: version
+        if: steps.trigger.outputs.should_run == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(gh api "repos/$GITHUB_REPOSITORY/contents/pubspec.yaml?ref=$GITHUB_SHA" --jq .content \
+            | base64 -d | sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' | head -1)"
+          if [[ -z "$version" ]]; then
+            echo "::error::No version found in pubspec.yaml"
+            exit 1
+          fi
+          last="$(gh api "repos/$GITHUB_REPOSITORY/tags" --paginate --jq '.[].name' \
+            | sed -n 's/^build-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)"
+          number=$(( ${last:-0} + 1 ))
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build_number=$number" >> "$GITHUB_OUTPUT"
+          if [[ -n "$last" ]]; then
+            echo "previous_tag=build-$last" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Building $version ($number)"
 
   analyze:
     name: Analyze
@@ -114,7 +145,28 @@ jobs:
         run: flutter pub get
 
       - name: Build web
-        run: flutter build web --release --base-href /vsl-school/
+        run: flutter build web --release --base-href /vsl-school/ --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
+
+      # SideStore/AltStore read version/buildVersion from this file to offer
+      # updates: give it this build's numbers (Pages is only deployed after
+      # the release exists, so it never points at an older IPA).
+      - name: Stamp AltStore source version
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          BUILD: ${{ needs.check.outputs.build_number }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os
+          path = 'build/web/altstore-source.json'
+          with open(path, encoding='utf-8') as f:
+              source = json.load(f)
+          now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+          for entry in source['apps']:
+              for v in entry['versions'][:1]:
+                  v.update(version=os.environ['VERSION'], buildVersion=os.environ['BUILD'], date=now)
+          with open(path, 'w', encoding='utf-8') as f:
+              json.dump(source, f, ensure_ascii=False, indent=2)
+          PY
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
@@ -135,7 +187,7 @@ jobs:
 
   deploy-pages:
     name: Deploy Web to GitHub Pages
-    needs: [check, build-web]
+    needs: [check, build-web, release]
     if: needs.check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -206,7 +258,7 @@ jobs:
           fi
 
       - name: Build APK
-        run: flutter build apk --release --flavor lite
+        run: flutter build apk --release --flavor lite --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
 
       - name: Rename APK
         run: cp build/app/outputs/flutter-apk/app-lite-release.apk vsl-school-android.apk
@@ -222,7 +274,7 @@ jobs:
     name: Build unsigned iOS IPA
     needs: [check, analyze]
     if: needs.check.outputs.should_run == 'true'
-    runs-on: macos-latest
+    runs-on: macos-26  # pinned like Flutter: Xcode changes are deliberate
     steps:
       # Every job here builds the lite flavor, which never bundles
       # data/videos (several GB): leave it out of the checkout. A job that
@@ -253,7 +305,7 @@ jobs:
         run: flutter pub get
 
       - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign --flavor lite
+        run: flutter build ios --release --no-codesign --flavor lite --build-name=${{ needs.check.outputs.version }} --build-number=${{ needs.check.outputs.build_number }}
 
       - name: Package unsigned IPA
         shell: bash
@@ -300,11 +352,34 @@ jobs:
           name: ios
           path: release
 
+      # Release notes: the commit subjects since the previous build tag
+      # (pushes go straight to main, so GitHub's generated notes would be
+      # empty). The compare API needs no checkout of the repo.
+      - name: Write release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.check.outputs.previous_tag }}
+        run: |
+          {
+            echo "## Changes"
+            echo
+            if [[ -n "$PREVIOUS" ]]; then
+              gh api "repos/$GITHUB_REPOSITORY/compare/$PREVIOUS...$GITHUB_SHA" \
+                --jq '.commits[].commit.message | split("\n")[0]' \
+                | tac | sed -e 's/^\[build\] *//' -e 's/^/- /'
+            else
+              echo "- First versioned build"
+            fi
+          } > release-notes.md
+          cat release-notes.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: build-${{ github.run_number }}
-          name: Build ${{ github.run_number }}
+          body_path: release-notes.md
+          tag_name: build-${{ needs.check.outputs.build_number }}
+          name: VSL School ${{ needs.check.outputs.version }} (${{ needs.check.outputs.build_number }})
           generate_release_notes: true
           files: |
             release/vsl-school-web.zip

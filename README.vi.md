@@ -41,6 +41,17 @@ ngữ ký hiệu quốc gia [qipedc.moet.gov.vn (App Khiem Thinh)](https://qiped
 - **Web:** <https://ngozz.github.io/vsl-school/>
 - **iOS** (IPA chưa ký): thêm vào SideStore/AltStore bằng nguồn bên dưới.
 
+### Yêu cầu
+
+- **Android 7.0 trở lên.** Từ Android 13, ứng dụng xin quyền thông báo vào
+  lần đầu tải toàn bộ; thông báo tải hiển thị tiến độ trực tiếp và nút Huỷ.
+- **iOS 15.0 trở lên.** Từ iOS 26, "Tải toàn bộ" còn hiện tiến độ dưới dạng
+  Live Activity (khi cài bình thường qua SideStore/AltStore; không hoạt động
+  trong LiveContainer).
+- **Ứng dụng tường lửa / VPN** chặn ứng dụng chạy nền (ví dụ Rethink DNS) sẽ
+  làm dừng tải ngay khi bạn rời ứng dụng. Hãy cho phép VSL School dùng mạng khi
+  chạy nền trong ứng dụng đó.
+
 ## Ảnh minh họa
 
 Giao diện tiếng Việt:
@@ -177,9 +188,10 @@ và cài đặt), rồi cài APK mới.
 |---|---|
 | Commit có **tin nhắn chứa `[build]`** | Build bản lite: Android APK + Web + iOS IPA chưa ký |
 | **Thủ công** (`workflow_dispatch`) | Như trên, bất cứ lúc nào |
-| Push khác | CI được bỏ qua có chủ đích |
+| Push khác, hoặc pull request | Chỉ chạy **Checks** (`checks.yml`): analyze + test, không build hay release |
 
-Mỗi lần build **tạo một GitHub Release** (`build<số-run>`) chứa:
+Mỗi lần build thành công **tạo một GitHub Release** (tag `build-<N>`,
+tên `VSL School <phiên bản> (<N>)`) chứa:
 
 - `vsl-school-android.apk` — bản lite, cài trực tiếp được (được ký release trong CI)
 - `vsl-school-ios-unsigned.ipa` — chưa ký; ký lại hoặc dùng công cụ sideload
@@ -189,6 +201,14 @@ Mỗi lần build **tạo một GitHub Release** (`build<số-run>`) chứa:
 Bản web cũng được **triển khai lên GitHub Pages** tự động mỗi lần build
 `main` (base path được ném vào lúc build nên chạy được dưới `/<repo>/`), tại
 `https://ngozz.github.io/vsl-school/`.
+
+**Đánh số phiên bản.** Tên phiên bản lấy từ `pubspec.yaml`
+(`version: 1.1.0+1`; tự tăng tên khi cần). CI đặt số build bằng tag
+`build-<N>` lớn nhất + 1, nên số này chỉ tăng khi build thành công: push
+thường và build lỗi không làm tăng số. APK, IPA và nguồn SideStore/AltStore
+đều mang cùng `<phiên bản> (<N>)`, nhờ vậy SideStore/AltStore mới đề xuất cập
+nhật được. GitHub Pages chỉ được triển khai sau khi release đã tạo xong, nên
+nguồn không bao giờ trỏ tới IPA cũ hơn.
 
 Muốn đưa lên Play Store hay F-Droid? Xem [PUBLISHING.md](PUBLISHING.md).
 

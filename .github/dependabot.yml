@@ -1,0 +1,12 @@
+# Monthly PRs when a GitHub Action used by the workflows has a new version
+# (e.g. the Node 20 -> 24 bumps). Flutter/Dart packages are updated by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"

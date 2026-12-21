@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../l10n/app_localizations.dart';
@@ -87,8 +88,14 @@ class Throttle {
   }
 }
 
-/// Where the batch progress is shown outside the app (Android notification).
+/// Where the batch is shown outside the app: its progress and summary in an
+/// Android notification, or only the summary on iOS.
 abstract class BatchNotifier {
+  /// True for a notifier that only posts the end-of-batch summary, and only
+  /// while the app is not in the foreground (iOS: the in-app summary covers
+  /// the foreground). It never gets progress, canceling or clear posts.
+  bool get summaryOnly;
+
   /// Called when the user taps the notification's cancel action.
   set onCancel(VoidCallback? callback);
 
@@ -130,7 +137,8 @@ enum _TaskState { none, starting, active, expired }
 
 /// App-owned progress of the batch download ("download all" / updates),
 /// mirrored from DownloadService: an Android notification and, on iOS 26+, a
-/// continued-processing task with its system Live Activity.
+/// continued-processing task with its system Live Activity. On iOS a local
+/// notification reports the end of a batch that finished in the background.
 ///
 /// The service reports transitions ([update], [canceling], [finish],
 /// [clear]); [update] hands over a reader that is only evaluated when a post
@@ -146,7 +154,9 @@ class BatchProgress {
     this.heartbeat = const Duration(seconds: 5),
     this.minContinuedFiles = 20,
     AppLocalizations Function()? strings,
-  }) : _strings = strings ?? _currentStrings {
+    bool Function()? inForeground,
+  }) : _strings = strings ?? _currentStrings,
+       _inForeground = inForeground ?? _appInForeground {
     _notify = Throttle(notifyInterval, _postNotification);
     _task = Throttle(taskInterval, _postTask);
     notifier?.onCancel = () => onCancel?.call();
@@ -154,11 +164,21 @@ class BatchProgress {
   }
 
   /// The platform's instance: the notification on Android, the continued
-  /// task on iOS, nothing elsewhere (web, desktop, tests).
+  /// task and the summary notification on iOS, nothing elsewhere (web,
+  /// desktop, tests).
   static final BatchProgress instance = BatchProgress(
-    notifier: !kIsWeb && Platform.isAndroid ? AndroidBatchNotifier() : null,
+    notifier: kIsWeb
+        ? null
+        : Platform.isAndroid
+        ? AndroidBatchNotifier()
+        : Platform.isIOS
+        ? DarwinBatchNotifier()
+        : null,
     continued: !kIsWeb && Platform.isIOS ? ContinuedTaskChannel() : null,
   );
+
+  static bool _appInForeground() =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   final BatchNotifier? notifier;
   final ContinuedTask? continued;
@@ -172,6 +192,7 @@ class BatchProgress {
   final int minContinuedFiles;
 
   final AppLocalizations Function() _strings;
+  final bool Function() _inForeground;
 
   /// Cancels the batch (the notification's cancel action).
   VoidCallback? onCancel;
@@ -189,8 +210,8 @@ class BatchProgress {
   int _taskGeneration = 0; // bumped when a batch ends: stale starts finish
   bool _lastSuccess = false;
 
-  /// Asks for the Android 13+ notification permission, once per run. A
-  /// denial changes nothing but the missing notification.
+  /// Asks for the notification permission (Android 13+, iOS), once per run.
+  /// A denial changes nothing but the missing notification.
   void askPermission() {
     if (_askedPermission) return;
     _askedPermission = true;
@@ -201,13 +222,14 @@ class BatchProgress {
   /// called when a post is due.
   void update(BatchState Function() read) {
     _read = read;
+    final progress = _progressNotifier != null;
     if (_phase != _Phase.running) {
-      if (_phase == _Phase.idle && notifier != null) {
+      if (_phase == _Phase.idle && progress) {
         _heartbeatTimer = Timer.periodic(heartbeat, (_) => _notify());
       }
       _phase = _Phase.running;
     }
-    if (notifier != null) _notify();
+    if (progress) _notify();
     if (_taskState == _TaskState.active) _task();
   }
 
@@ -256,30 +278,39 @@ class BatchProgress {
     if (_phase != _Phase.running) return;
     _phase = _Phase.canceling;
     _notify.cancel(); // a trailing "running" post must not overwrite it
-    unawaited(notifier?.canceling());
+    unawaited(_progressNotifier?.canceling());
   }
 
-  /// The batch ran to its end: a dismissible summary replaces the progress.
+  /// The batch ran to its end: a dismissible summary replaces the progress
+  /// (iOS: posted only when the app is not in the foreground).
   void finish({required int done, required int failed}) {
     if (_phase == _Phase.idle) return;
     _end(success: failed == 0);
-    unawaited(notifier?.finished(done, failed));
+    final n = notifier;
+    if (n == null || (n.summaryOnly && _inForeground())) return;
+    unawaited(n.finished(done, failed));
   }
 
   /// The batch is gone without a summary (cancelled, delete-all).
   void clear() {
     if (_phase == _Phase.idle) return;
     _end(success: false);
-    unawaited(notifier?.clear());
+    unawaited(_progressNotifier?.clear());
   }
 
   /// True once if this process was launched by the cancel action of a
   /// notification left by a previous process (it timed out otherwise).
   Future<bool> consumeLaunchCancel() async {
-    final n = notifier;
+    final n = _progressNotifier;
     if (n == null || _launchChecked) return false;
     _launchChecked = true;
     return n.launchedByCancel();
+  }
+
+  /// The notifier, when it shows the running progress (Android).
+  BatchNotifier? get _progressNotifier {
+    final n = notifier;
+    return n == null || n.summaryOnly ? null : n;
   }
 
   void _end({required bool success}) {
@@ -312,7 +343,7 @@ class BatchProgress {
 
   void _postNotification() {
     final read = _read;
-    final n = notifier;
+    final n = _progressNotifier;
     if (read == null || n == null || _phase != _Phase.running) return;
     unawaited(n.running(read()));
   }
@@ -353,6 +384,9 @@ class AndroidBatchNotifier implements BatchNotifier {
   Future<bool>? _ready;
   Future<void> _chain = Future<void>.value();
   bool _showing = false;
+
+  @override
+  bool get summaryOnly => false;
 
   @override
   VoidCallback? onCancel;
@@ -517,6 +551,105 @@ class AndroidBatchNotifier implements BatchNotifier {
     });
     return cancel;
   }
+}
+
+/// The end-of-batch summary on iOS (flutter_local_notifications): one local
+/// notification when a batch finished while the app was not in the
+/// foreground (BatchProgress decides; iOS wakes the app when its background
+/// URLSession completes). Never any progress: the Live Activity of the
+/// continued task covers that on iOS 26+.
+///
+/// The permission (alert only, no sound or badge) is asked at the first
+/// user-started batch, as on Android; initialising the plugin asks for
+/// nothing. Without it nothing is posted. No UNUserNotificationCenter
+/// delegate is set: it only matters for notifications shown while the app
+/// is in the foreground and for taps, and a tap still just opens the app.
+class DarwinBatchNotifier implements BatchNotifier {
+  DarwinBatchNotifier({AppLocalizations Function()? strings})
+    : _strings = strings ?? _currentStrings;
+
+  static const _id = 7401;
+
+  final AppLocalizations Function() _strings;
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+  Future<bool>? _ready;
+
+  @override
+  bool get summaryOnly => true;
+
+  @override
+  set onCancel(VoidCallback? callback) {} // no cancel action on iOS
+
+  Future<bool> _initialize() async {
+    final ok = await _plugin.initialize(
+      settings: const InitializationSettings(
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestSoundPermission: false,
+          requestBadgePermission: false,
+          defaultPresentSound: false,
+          defaultPresentBadge: false,
+        ),
+      ),
+    );
+    return ok ?? false;
+  }
+
+  /// Runs [op] with the plugin's iOS implementation, lazily initialising it.
+  /// Errors are logged, never thrown.
+  Future<void> _run(
+    Future<void> Function(IOSFlutterLocalNotificationsPlugin p) op,
+  ) async {
+    try {
+      if (!await (_ready ??= _initialize())) return;
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      if (ios != null) await op(ios);
+    } catch (e) {
+      debugPrint('[NOTIFY] $e');
+    }
+  }
+
+  @override
+  Future<void> requestPermission() => _run((p) async {
+    await p.requestPermissions(alert: true);
+  });
+
+  @override
+  Future<void> finished(int done, int failed) => _run((p) async {
+    final granted = await p.checkPermissions();
+    if (granted == null ||
+        !(granted.isEnabled || granted.isProvisionalEnabled)) {
+      return;
+    }
+    final l = _strings();
+    await p.show(
+      id: _id,
+      title: failed == 0 ? l.notifCompleteTitle : l.notifErrorTitle,
+      body: failed == 0
+          ? l.notifCompleteBody(done)
+          : l.notifErrorBody(failed, done + failed),
+      notificationDetails: const DarwinNotificationDetails(
+        presentSound: false,
+        presentBadge: false,
+      ),
+    );
+  });
+
+  @override
+  Future<void> running(BatchState state) async {}
+
+  @override
+  Future<void> canceling() async {}
+
+  @override
+  Future<void> clear() async {}
+
+  @override
+  Future<bool> launchedByCancel() async => false;
 }
 
 /// iOS side of `vsl/continued_task` (ios/Runner/AppDelegate.swift).

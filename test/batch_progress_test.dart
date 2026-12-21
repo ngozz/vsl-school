@@ -8,7 +8,12 @@ import 'package:vsl_school/services/batch_progress.dart';
 const _mb = 1048576;
 
 class _FakeNotifier implements BatchNotifier {
+  _FakeNotifier({this.summaryOnly = false});
+
   final calls = <String>[];
+
+  @override
+  final bool summaryOnly;
 
   @override
   VoidCallback? onCancel;
@@ -212,6 +217,69 @@ void main() {
       n.onCancel?.call();
       expect(n.calls, ['permission']);
       expect(canceled, 1);
+    });
+  });
+
+  group('BatchProgress (iOS summary notification)', () {
+    late _FakeNotifier n;
+    late BatchProgress p;
+    var foreground = false;
+    BatchState read() => const BatchState(finished: 3, total: 10);
+
+    setUp(() {
+      n = _FakeNotifier(summaryOnly: true);
+      foreground = false;
+      p = BatchProgress(
+        notifier: n,
+        strings: _en,
+        inForeground: () => foreground,
+      );
+    });
+
+    testWidgets('finished in the background: one summary, no progress', (
+      tester,
+    ) async {
+      p.update(read);
+      p.update(read);
+      await tester.pump(const Duration(seconds: 12));
+      expect(n.calls, isEmpty, reason: 'no progress or heartbeat posts');
+      p.finish(done: 9, failed: 1);
+      p.finish(done: 9, failed: 1);
+      p.clear();
+      expect(n.calls, ['finished 9 1']);
+      await tester.pump(const Duration(seconds: 6));
+      expect(n.calls, hasLength(1));
+    });
+
+    testWidgets('finished in the foreground: nothing (in-app summary)', (
+      tester,
+    ) async {
+      foreground = true;
+      p.update(read);
+      p.finish(done: 10, failed: 0);
+      expect(n.calls, isEmpty);
+      // The next batch, ending in the background, posts again.
+      foreground = false;
+      p.update(read);
+      p.finish(done: 10, failed: 0);
+      expect(n.calls, ['finished 10 0']);
+    });
+
+    testWidgets('cancelled: nothing, also not the canceling state', (
+      tester,
+    ) async {
+      p.update(read);
+      p.canceling();
+      p.clear();
+      p.finish(done: 3, failed: 0); // idle again: ignored
+      expect(n.calls, isEmpty);
+    });
+
+    test('permission is asked once; no launch-by-cancel', () async {
+      p.askPermission();
+      p.askPermission();
+      expect(n.calls, ['permission']);
+      expect(await p.consumeLaunchCancel(), isFalse);
     });
   });
 

@@ -380,4 +380,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String notifErrorBody(int failed, int total) {
     return '$failed/$total video tải không thành công';
   }
+
+  @override
+  String appVersion(String version, String build) {
+    return 'Phiên bản $version ($build)';
+  }
+
+  @override
+  String get backgroundStallHint =>
+      'Tải xuống có vẻ bị dừng khi ứng dụng chạy nền. Nếu bạn dùng ứng dụng tường lửa/VPN (như Rethink DNS), hãy cho phép ứng dụng này dùng mạng khi chạy nền.';
 }

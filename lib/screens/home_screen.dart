@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
 
 import '../l10n/l10n.dart';
 import '../main.dart';
 import '../models/lesson.dart';
+import '../services/app_version.dart';
 import '../services/download_service.dart' show VideoEntry;
 import '../services/settings_service.dart';
 import '../utils/format.dart';
@@ -36,6 +38,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, Set<String>> _lessonVideos = const {};
 
   StreamSubscription<int>? _interruptedSub;
+  StreamSubscription<void>? _stallSub;
+
+  /// The background-stall hint is shown at most once per app session.
+  static bool _stallHintShown = false;
 
   @override
   void initState() {
@@ -43,13 +49,27 @@ class _HomeScreenState extends State<HomeScreen> {
     // Before _init starts the downloader: the prompt can fire during it.
     _interruptedSub =
         App.downloads.downloadAllInterrupted.listen(_onDownloadAllInterrupted);
+    _stallSub = App.downloads.backgroundStall.listen(_onBackgroundStall);
+    unawaited(AppVersion.load()); // the settings footer shows it
     _init();
   }
 
   @override
   void dispose() {
     _interruptedSub?.cancel();
+    _stallSub?.cancel();
     super.dispose();
+  }
+
+  /// Android: the batch made no progress while the app was in the
+  /// background (typically a firewall/VPN app blocking background network).
+  void _onBackgroundStall(void _) {
+    if (!mounted || _stallHintShown) return;
+    _stallHintShown = true;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(context.l10n.backgroundStallHint),
+      duration: const Duration(seconds: 10),
+    ));
   }
 
   /// A download-all of an earlier run was cut short (the app was closed
@@ -432,6 +452,21 @@ class _HomeScreenState extends State<HomeScreen> {
                         '${l.lessonCount(App.lessons.count)}\n\n'
                         '${l.dataCredit}',
                         style: muted,
+                      ),
+                      FutureBuilder<PackageInfo?>(
+                        future: AppVersion.load(),
+                        initialData: AppVersion.info,
+                        builder: (_, snap) {
+                          final info = snap.data;
+                          if (info == null) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              l.appVersion(info.version, info.buildNumber),
+                              style: muted,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),

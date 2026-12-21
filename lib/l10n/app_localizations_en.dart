@@ -379,4 +379,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String notifErrorBody(int failed, int total) {
     return '$failed of $total videos failed';
   }
+
+  @override
+  String appVersion(String version, String build) {
+    return 'Version $version ($build)';
+  }
+
+  @override
+  String get backgroundStallHint =>
+      'Downloads seem to stop while the app is in the background. If you use a firewall/VPN app (like Rethink DNS), allow this app to use the network in the background.';
 }

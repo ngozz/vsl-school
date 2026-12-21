@@ -117,5 +117,7 @@
   "notifCompleteTitle": "Download complete",
   "notifCompleteBody": "{count} videos downloaded",
   "notifErrorTitle": "Some videos failed to download",
-  "notifErrorBody": "{failed} of {total} videos failed"
+  "notifErrorBody": "{failed} of {total} videos failed",
+  "appVersion": "Version {version} ({build})",
+  "backgroundStallHint": "Downloads seem to stop while the app is in the background. If you use a firewall/VPN app (like Rethink DNS), allow this app to use the network in the background."
 }

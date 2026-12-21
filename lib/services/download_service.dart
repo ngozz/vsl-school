@@ -172,6 +172,22 @@ int nextBatchTotal(int current,
   return grown > outstanding ? grown : outstanding;
 }
 
+/// Whether a batch seems to have stalled while the app was in the
+/// background: it is still [running] (not canceling), the app was away for
+/// at least [minAway], not one more file finished meanwhile, and the device
+/// is [online]. The usual cause is a firewall/VPN app that blocks background
+/// network access (Android); the app then shows a hint.
+@visibleForTesting
+bool backgroundStallSuspected({
+  required bool running,
+  required Duration away,
+  required int finishedBefore,
+  required int finishedAfter,
+  required bool online,
+  Duration minAway = const Duration(seconds: 45),
+}) =>
+    running && online && away >= minAway && finishedAfter <= finishedBefore;
+
 /// Per-lesson differences between the CDN manifest and the local downloads.
 @immutable
 class LessonDiff {
@@ -290,6 +306,15 @@ class DownloadService extends ChangeNotifier with WidgetsBindingObserver {
   /// The batch's notification (Android) / Live Activity (iOS 26+).
   final BatchProgress _batchProgress = BatchProgress.instance;
 
+  /// Background-stall detection (Android): the batch's finished count and
+  /// the time when the app was paused, and the check pending after a resume.
+  static const _stallSettle = Duration(seconds: 5);
+  static final bool _stallHints = !kIsWeb && Platform.isAndroid;
+  ({int finished, DateTime at})? _pausedBatch;
+  Timer? _stallCheck;
+  final StreamController<void> _backgroundStall =
+      StreamController<void>.broadcast();
+
   /// Set while a user-started "download all" runs. The app-side queue lives
   /// in memory only (Android hands just a window of it to the native queue
   /// when backgrounded): a killed process leaves only the native tasks, so on
@@ -318,6 +343,11 @@ class DownloadService extends ChangeNotifier with WidgetsBindingObserver {
   /// running natively has settled, or right at startup if nothing was left.
   /// The home screen offers a resume; the batch reports no summary then.
   Stream<int> get downloadAllInterrupted => _downloadAllInterrupted.stream;
+
+  /// Android only: after a resume, the running batch made no progress while
+  /// the app was in the background although the device is online (see
+  /// [backgroundStallSuspected]). Home shows a firewall/VPN hint.
+  Stream<void> get backgroundStall => _backgroundStall.stream;
 
   /// False on bundled (full) APKs, web and unsupported platforms.
   bool get active => _active;
@@ -992,13 +1022,53 @@ class DownloadService extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _flushPendingToNative();
+      _notePause();
     } else if (state == AppLifecycleState.resumed) {
       // Slots freed while we were away: top the native queue back up and let
       // the banner re-settle (e.g. after a batch finished in the background).
       _refillBatch();
       _settleBatch();
       notifyListeners();
+      _checkStallAfterResume();
     }
+  }
+
+  /// A batch is running and not being cancelled (or deleted).
+  bool get _batchRunning => _batchTotal > 0 && !_canceling && !_deletingAll;
+
+  /// Remembers where the running batch stood when the app was paused.
+  void _notePause() {
+    _stallCheck?.cancel();
+    _stallCheck = null;
+    _pausedBatch = _stallHints && _batchRunning
+        ? (finished: _batchState().finished, at: DateTime.now())
+        : null;
+  }
+
+  /// Once the updates held back while in the background had [_stallSettle]
+  /// to arrive: reports through [backgroundStall] if the batch stalled.
+  void _checkStallAfterResume() {
+    final paused = _pausedBatch;
+    _pausedBatch = null;
+    if (paused == null) return;
+    final away = DateTime.now().difference(paused.at);
+    _stallCheck?.cancel();
+    _stallCheck = Timer(_stallSettle, () async {
+      _stallCheck = null;
+      final running = _batchRunning;
+      final stalled = backgroundStallSuspected(
+        running: running,
+        away: away,
+        finishedBefore: paused.finished,
+        finishedAfter: running ? _batchState().finished : paused.finished,
+        online: await _online(),
+      );
+      // Still in front (a pause during the connectivity check drops it).
+      if (stalled &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _backgroundStall.add(null);
+      }
+    });
   }
 
   // ── Enqueueing ───────────────────────────────────────────────────────────
@@ -1428,6 +1498,16 @@ class DownloadService extends ChangeNotifier with WidgetsBindingObserver {
       return NetworkKind.offline; // also true for an empty result
     }
     return NetworkKind.mobile;
+  }
+
+  /// Whether any network is connected (false if that can't be told).
+  Future<bool> _online() async {
+    try {
+      return await networkKind() != NetworkKind.offline;
+    } catch (e) {
+      debugPrint('[DOWNLOAD] connectivity: $e');
+      return false;
+    }
   }
 }
 

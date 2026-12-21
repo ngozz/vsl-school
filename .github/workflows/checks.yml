@@ -1,0 +1,52 @@
+name: Checks
+
+# Fast analyze + test on every push and pull request, so a broken change
+# shows up right away instead of at the next [build]. [build] pushes skip
+# this workflow: Build Flutter App runs the same checks before building.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Analyze and test
+    if: github.event_name != 'push' || !contains(github.event.head_commit.message, '[build]')
+    runs-on: ubuntu-latest
+    steps:
+      # The checks never need data/videos (the full flavor's bundled videos).
+      - name: Check out repository (without videos)
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            /*
+            !/data/videos/
+          sparse-checkout-cone-mode: false
+
+      # pubspec.yaml still lists data/videos/ (flavor-gated): keep an empty
+      # folder so the asset step doesn't report it missing.
+      - name: Create empty videos directory
+        run: mkdir -p data/videos
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Same pin as build.yml: bump both together.
+          flutter-version: 3.47.8
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
