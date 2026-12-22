@@ -46,7 +46,7 @@ jobs:
             echo "Push message missing [build]: skipping builds."
           fi
 
-      # Version name: pubspec.yaml (bump it by hand, e.g. 1.1.0 -> 1.2.0).
+      # Version name: major.minor from pubspec.yaml, patch counted here.
       # Build number: the highest build-N release tag + 1. A tag is only
       # created by a fully successful run (the release job), so plain pushes
       # and failed builds never use up a number, and it only ever grows

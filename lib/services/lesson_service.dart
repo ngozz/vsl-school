@@ -8,7 +8,7 @@ import '../models/lesson.dart';
 class LessonService {
   List<Lesson> _lessons = const [];
   bool _loaded = false;
-  Map<String, List<String>>? _outlinesEn;
+  Future<Map<String, List<String>>>? _outlinesEn;
 
   int get count => _lessons.length;
 
@@ -46,9 +46,12 @@ class LessonService {
     }
   }
 
+  /// Cached as a future: [videosByLesson] asks for it once per lesson, all
+  /// at the same time.
+  Future<Map<String, List<String>>> _englishOutlines() =>
+      _outlinesEn ??= _loadEnglishOutlines();
+
   Future<Map<String, List<String>>> _loadEnglishOutlines() async {
-    final cached = _outlinesEn;
-    if (cached != null) return cached;
     try {
       final raw = await rootBundle.loadString('data/i18n/en/outlines.json');
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
@@ -60,9 +63,9 @@ class LessonService {
           ];
         }
       }
-      return _outlinesEn = result;
+      return result;
     } catch (_) {
-      return _outlinesEn = const {};
+      return const {};
     }
   }
 
@@ -129,7 +132,7 @@ class LessonService {
           .map(LessonSegment.fromJson)
           .whereType<LessonSegment>()
           .toList();
-      final english = (await _loadEnglishOutlines())[lessonId];
+      final english = (await _englishOutlines())[lessonId];
       if (english == null || english.length != segments.length) {
         return segments;
       }

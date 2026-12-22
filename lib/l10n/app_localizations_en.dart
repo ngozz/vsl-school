@@ -25,7 +25,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cdnUnavailable =>
-      'CDN unavailable — downloads and streaming are disabled.';
+      'Downloads are unavailable right now. Restart the app to try again.';
 
   @override
   String get settingsTitle => 'Settings';
@@ -75,7 +75,13 @@ class AppLocalizationsEn extends AppLocalizations {
     int videos,
     String size,
   ) {
-    return 'Downloaded: $lessons/$lessonsTotal lessons ($videos videos, $size)';
+    String _temp0 = intl.Intl.pluralLogic(
+      videos,
+      locale: localeName,
+      other: '$videos videos',
+      one: '1 video',
+    );
+    return 'Downloaded: $lessons/$lessonsTotal lessons ($_temp0, $size)';
   }
 
   @override
@@ -109,16 +115,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allDownloaded => 'Everything is already downloaded.';
 
   @override
-  String get downloadOnWifi => 'Will download on Wi-Fi (reopen this screen).';
+  String get mobileDataDeclined => 'Not downloading on mobile data.';
 
   @override
   String downloadStarted(int count) {
-    return 'Started downloading $count videos…';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return 'Started downloading $_temp0…';
   }
 
   @override
   String downloadAllInterrupted(int count) {
-    return 'Download all was interrupted — $count videos left. Resume?';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return 'Download all was interrupted — $_temp0 left. Resume?';
   }
 
   @override
@@ -126,7 +144,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deletedVideos(int count) {
-    return 'Deleted $count videos.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return 'Deleted $_temp0.';
   }
 
   @override
@@ -138,7 +162,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get upToDate => 'Content is up to date.';
 
   @override
-  String get subjectMath => 'Math';
+  String get subjectMath => 'Maths';
 
   @override
   String get subjectLiterature => 'Literature';
@@ -174,12 +198,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tilePartlyDownloaded(int done, int total) {
-    return '$done/$total videos downloaded';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'videos',
+      one: 'video',
+    );
+    return '$done/$total $_temp0 downloaded';
   }
 
   @override
   String bannerDeleting(int done, int total) {
-    return 'Deleting $done/$total videos…';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'videos',
+      one: 'video',
+    );
+    return 'Deleting $done/$total $_temp0…';
   }
 
   @override
@@ -187,7 +223,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String bannerDownloading(int done, int total) {
-    return 'Downloading $done/$total videos…';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'videos',
+      one: 'video',
+    );
+    return 'Downloading $done/$total $_temp0…';
   }
 
   @override
@@ -198,7 +240,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deleteBody(int count, String size) {
-    return 'Delete $count downloaded videos (~$size)? Videos will stream from the CDN.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count downloaded videos',
+      one: '1 downloaded video',
+    );
+    return 'Delete $_temp0 (~$size)? Videos will stream from the CDN.';
   }
 
   @override
@@ -209,7 +257,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String batchBody(int count, String size) {
-    return 'Will download $count videos (~$size).\nWi-Fi recommended. Continue?';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return 'Will download $_temp0 (~$size).\nWi-Fi recommended. Continue?';
   }
 
   @override
@@ -242,12 +296,24 @@ class AppLocalizationsEn extends AppLocalizations {
     String doneSize,
     String totalSize,
   ) {
-    return '$done/$total videos — $doneSize / $totalSize';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'videos',
+      one: 'video',
+    );
+    return '$done/$total $_temp0 — $doneSize / $totalSize';
   }
 
   @override
   String lessonDownloadFailed(int count) {
-    return '$count videos could not be downloaded. Check the connection and try again.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0 could not be downloaded. Check the connection and try again.';
   }
 
   @override
@@ -261,17 +327,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateChanged(int count) {
-    return '$count videos changed';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0 changed';
   }
 
   @override
   String updateRemoved(int count) {
-    return '$count videos removed';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0 removed';
   }
 
   @override
   String updateMore(int count) {
-    return '… and $count more lessons';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more lessons',
+      one: '1 more lesson',
+    );
+    return '… and $_temp0';
   }
 
   @override
@@ -284,7 +368,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateTotal(int files, String size) {
-    return 'Total: $files videos (~$size). Update to get the latest.';
+    String _temp0 = intl.Intl.pluralLogic(
+      files,
+      locale: localeName,
+      other: '$files videos',
+      one: '1 video',
+    );
+    return 'Total: $_temp0 (~$size). Update to get the latest.';
   }
 
   @override
@@ -292,7 +382,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String updateStarted(int count) {
-    return 'Re-downloading $count updated videos…';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count updated videos',
+      one: '1 updated video',
+    );
+    return 'Re-downloading $_temp0…';
   }
 
   @override
@@ -342,14 +438,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get introWelcomeBody =>
-      'Vietnamese Sign Language lessons for Maths and Vietnamese, grades 1–5 — watch online or download for offline study.';
+      'Vietnamese Sign Language lessons for Maths and Vietnamese, grades 1–5, with videos and subtitles.';
 
   @override
   String get introOfflineTitle => 'Fully offline';
 
   @override
   String get introOfflineBody =>
-      'Open Settings → “Download all content” (~2.9 GB) to save every lesson. Then turn off “Check for updates on launch” — the app needs no network after that.';
+      'Open Settings → “Download all content” (~2.6 GB) to save every lesson. Then turn off “Check for updates on launch” — the app needs no network after that.';
+
+  @override
+  String get introFullBody =>
+      'Every lesson is already in the app. There is nothing to download and no network is needed.';
+
+  @override
+  String get introWebTitle => 'Watch online';
+
+  @override
+  String get introWebBody =>
+      'Lessons play straight from the web, so an internet connection is needed. The Android and iOS apps can save lessons for offline study.';
 
   @override
   String get introSourceTitle => 'Data source';
@@ -369,7 +476,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String notifCompleteBody(int count) {
-    return '$count videos downloaded';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0 downloaded';
   }
 
   @override
@@ -377,7 +490,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String notifErrorBody(int failed, int total) {
-    return '$failed of $total videos failed';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: 'videos',
+      one: 'video',
+    );
+    return '$failed of $total $_temp0 failed';
   }
 
   @override

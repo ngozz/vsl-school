@@ -108,10 +108,13 @@ class UpdateService extends ChangeNotifier {
         throw HttpException('manifest HTTP ${res.statusCode}');
       }
       // PS5 BOM guard.
-      final body = stripBom(await utf8.decoder.bind(res).join());
+      final body = stripBom(await utf8.decoder
+          .bind(res)
+          .join()
+          .timeout(const Duration(seconds: 60)));
       return (body: body, etag: res.headers.value(HttpHeaders.etagHeader));
     } finally {
-      client.close();
+      client.close(force: true); // also drops a body that timed out
     }
   }
 
@@ -146,6 +149,25 @@ class UpdateService extends ChangeNotifier {
     _diffRevision = revision;
     return result;
   }
+
+  /// [diffsFor] without the files already on their way: an old copy stays in
+  /// use (and different) until its replacement is verified, and should not be
+  /// offered again meanwhile.
+  List<LessonDiff> offersFor(DownloadService dl) => withoutInFlight(
+      diffsFor(dl), (name) => dl.isBusy(name) || dl.isPending(name));
+
+  @visibleForTesting
+  static List<LessonDiff> withoutInFlight(
+          List<LessonDiff> diffs, bool Function(String name) inFlight) =>
+      [
+        for (final d in diffs)
+          LessonDiff(d.lesson,
+              changed: [
+                for (final e in d.changed)
+                  if (!inFlight(e.name)) e,
+              ],
+              removed: d.removed),
+      ].where((d) => !d.isEmpty).toList();
 
   /// Per-lesson differences between a CDN manifest ([remote], by name) and
   /// the verified local copies ([downloaded], by name). Pure, for tests.

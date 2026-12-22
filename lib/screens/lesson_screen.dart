@@ -82,7 +82,8 @@ class _LessonScreenState extends State<LessonScreen> {
     if (!mounted) return;
     if (!await DownloadDialogs.ensureNetworkOk(context, dl, bytes)) return;
     if (!mounted) return;
-    final n = dl.enqueueAll(entries);
+    // Ahead of a running download-all; a broken copy is fetched again.
+    final n = dl.enqueueAll(entries, urgent: true);
     if (n > 0) {
       _snack(context.l10n.downloadStarted(n));
     } else if (dl.allDownloaded(_videoNames)) {

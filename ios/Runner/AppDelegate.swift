@@ -8,7 +8,27 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    excludeDownloadsFromBackup()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Keeps the downloaded videos (DownloadService's `videos` folder) out of
+  /// iCloud and computer backups: they can be fetched again and would fill
+  /// the user's storage. Marking the folder covers everything in it, copies
+  /// from older versions included.
+  private func excludeDownloadsFromBackup() {
+    let files = FileManager.default
+    guard let support = files.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    else { return }
+    var videos = support.appendingPathComponent("videos", isDirectory: true)
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    do {
+      try files.createDirectory(at: videos, withIntermediateDirectories: true)
+      try videos.setResourceValues(values)
+    } catch {
+      NSLog("[BACKUP] could not exclude downloads: %@", "\(error)")
+    }
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {

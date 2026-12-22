@@ -77,7 +77,7 @@ Giao diện tiếng Anh:
   nhảy đến phần đó.
 - **Trình phát riêng** (`lib/widgets/lesson_video_player.dart`, dựa trên
   `video_player`) — phát H.264/AAC mp4, phụ đề SRT (tiếng Việt, hoặc tiếng
-  Anh ở giao diện tiếng Anh) với nút CC, menu tốc độ (0.25×–1.5×), điều
+  Anh ở giao diện tiếng Anh) với nút CC, menu tốc độ (0.5×–1.5×), điều
   khiển ẩn/hiện khi chạm, toàn màn hình xử lý dọc/ngang.
 - **Nội dung tiếng Anh** — tiêu đề, đề mục và phụ đề tiếng Anh; phụ đề đổi
   theo ngôn ngữ giao diện.

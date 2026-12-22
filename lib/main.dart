@@ -24,6 +24,10 @@ Future<void> main() async {
   runApp(const VslSchoolApp());
 }
 
+final _lightTheme = _buildTheme(ThemeChoice.light);
+final _darkTheme = _buildTheme(ThemeChoice.dark);
+final _blackTheme = _buildTheme(ThemeChoice.black);
+
 /// Material You themes seeded from green — same logic as vsl-dictionary.
 ///  - light: standard M3 light
 ///  - dark : standard M3 dark
@@ -147,9 +151,8 @@ class _VslSchoolAppState extends State<VslSchoolApp> {
       locale: App.settings.language.locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: _buildTheme(ThemeChoice.light),
-      darkTheme: _buildTheme(
-          choice == ThemeChoice.light ? ThemeChoice.dark : choice),
+      theme: _lightTheme,
+      darkTheme: choice == ThemeChoice.black ? _blackTheme : _darkTheme,
       themeMode: choice == ThemeChoice.light ? ThemeMode.light : ThemeMode.dark,
       home: const HomeScreen(),
     );
@@ -160,7 +163,9 @@ class _VslSchoolAppState extends State<VslSchoolApp> {
 class App {
   static final settings = SettingsService();
   static final lessons = LessonService();
-  static final downloads =
-      DownloadService(referencedVideos: () => lessons.referencedVideos());
-  static final updates = UpdateService(downloads);
+  static final DownloadService downloads = DownloadService(
+    referencedVideos: () => lessons.referencedVideos(),
+    refreshManifest: () => updates.check(),
+  );
+  static final UpdateService updates = UpdateService(downloads);
 }

@@ -80,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(l.downloadAllInterrupted(left)),
       duration: const Duration(seconds: 15),
+      persist: false, // an action would keep it up for good
       action: SnackBarAction(
         label: l.resume,
         onPressed: () => unawaited(_downloadAllContent(confirm: false)),
@@ -91,11 +92,15 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       // Settings must be loaded before `introSeen` is read below, otherwise
       // the onboarding can re-appear on every launch.
-      await Future.wait([App.lessons.load(), App.settings.load()]);
+      // The downloader's plugin start is not waited for: downloads asked for
+      // before it is done simply wait for it.
+      await Future.wait([
+        App.lessons.load(),
+        App.settings.load(),
+        App.downloads.initialize(),
+      ]);
       if (!mounted) return;
       _applyFilter();
-      await App.downloads.initialize();
-      if (!mounted) return;
       setState(() => _ready = true);
       if (App.downloads.active) {
         unawaited(App.lessons.videosByLesson().then((m) {
@@ -105,13 +110,14 @@ class _HomeScreenState extends State<HomeScreen> {
       // Surface a silent downloader failure instead of degrading quietly.
       if (CdnConfig.useCdn &&
           !kIsWeb &&
-          (Platform.isAndroid || Platform.isIOS) &&
-          !App.downloads.active) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _snack(context.l10n.cdnUnavailable);
-          }
-        });
+          (Platform.isAndroid || Platform.isIOS)) {
+        unawaited(App.downloads.started.then((_) {
+          if (App.downloads.active) return;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _snack(context.l10n.cdnUnavailable);
+          });
+          WidgetsBinding.instance.scheduleFrame();
+        }));
       }
       // First launch: show the onboarding once (re-openable in settings).
       if (!App.settings.introSeen) {
@@ -153,8 +159,6 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final s in await App.lessons.segments(lesson.id)) s.video,
         };
         if (!mounted) return;
-        // Already queued by a running download-all → fetch these next.
-        dl.prioritize(names);
         if (!kIsWeb && Platform.isIOS) {
           final entries = [
             for (final n in names)
@@ -165,6 +169,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 context, dl, entries);
             if (!mounted || !ok) return;
           }
+        } else {
+          // Already queued by a running download-all → fetch these next.
+          dl.prioritize(names);
         }
       }
       await Navigator.of(context).push(
@@ -219,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!mounted || !_updatePromptPending) return;
     if (ModalRoute.of(context)?.isCurrent != true) return; // stays pending
     _updatePromptPending = false;
-    final diffs = App.updates.diffsFor(App.downloads);
+    final diffs = App.updates.offersFor(App.downloads);
     if (diffs.isEmpty ||
         App.updates.dismissedThisSession ||
         App.downloads.downloadedCount == 0) {
@@ -252,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (!mounted) return;
     if (!await DownloadDialogs.ensureNetworkOk(context, dl, bytes,
-        declinedMessage: context.l10n.downloadOnWifi)) {
+        declinedMessage: context.l10n.mobileDataDeclined)) {
       return;
     }
     if (!mounted) return;
@@ -268,7 +275,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _snack(context.l10n.updateCheckFailed('${App.updates.lastError}'));
       return;
     }
-    final diffs = App.updates.diffsFor(App.downloads);
+    final diffs = App.updates.offersFor(App.downloads);
     if (diffs.isEmpty) {
       _snack(context.l10n.upToDate);
       return;
@@ -381,8 +388,8 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 8),
                         Text(
                           l.downloadedSummary(
-                            dl.downloadedLessonCount,
-                            dl.catalogLessonCount,
+                            dl.completeLessons(_lessonVideos.values),
+                            App.lessons.count,
                             dl.downloadedCount,
                             formatBytes(dl.downloadedBytes),
                           ),
@@ -438,15 +445,15 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         ),
-                        TextButton.icon(
-                          icon: const Icon(Icons.slideshow, size: 18),
-                          label: Text(l.replayIntro),
-                          onPressed: () {
-                            Navigator.pop(sheetContext);
-                            _showIntro();
-                          },
-                        ),
                       ],
+                      TextButton.icon(
+                        icon: const Icon(Icons.slideshow, size: 18),
+                        label: Text(l.replayIntro),
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _showIntro();
+                        },
+                      ),
                       const SizedBox(height: 12),
                       Text(
                         '${l.lessonCount(App.lessons.count)}\n\n'

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. Cloud backup: settings and favorites only (see
+     backup_rules.xml). Phone-to-phone transfer has no such limit and is left
+     at its default, so downloads move along. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="FlutterSharedPreferences.xml"/>
+    </cloud-backup>
+</data-extraction-rules>

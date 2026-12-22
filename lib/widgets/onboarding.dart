@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../config.dart' show CdnConfig;
 import '../l10n/l10n.dart';
 import '../main.dart';
 import '../services/settings_service.dart' show AppLanguage;
@@ -47,11 +49,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
         title: l.introWelcomeTitle,
         body: l.introWelcomeBody,
       ),
+      // Web only streams; the full app has every video inside.
       _introStep(
         theme,
-        icon: Icons.wifi_off_outlined,
-        title: l.introOfflineTitle,
-        body: l.introOfflineBody,
+        icon: kIsWeb ? Icons.wifi : Icons.wifi_off_outlined,
+        title: kIsWeb ? l.introWebTitle : l.introOfflineTitle,
+        body: kIsWeb
+            ? l.introWebBody
+            : CdnConfig.useCdn
+                ? l.introOfflineBody
+                : l.introFullBody,
       ),
       _introStep(
         theme,
@@ -121,13 +128,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
     );
   }
 
+  /// Centred, and scrolling when it does not fit (short window, large text).
+  Widget _stepBody(Widget child) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: child,
+        ),
+      );
+
   /// Step 0: pick the interface language. Language names are endonyms (never
   /// translated), so both options are always readable.
   Widget _languageStep(AppLocalizations l, ThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    return _stepBody(
+      Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Icon(Icons.translate, size: 88, color: theme.colorScheme.primary),
@@ -171,10 +185,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
     required String title,
     required String body,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    return _stepBody(
+      Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 88, color: theme.colorScheme.primary),
           const SizedBox(height: 24),

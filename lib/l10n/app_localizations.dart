@@ -125,7 +125,7 @@ abstract class AppLocalizations {
   /// No description provided for @cdnUnavailable.
   ///
   /// In vi, this message translates to:
-  /// **'CDN không khả dụng — tải/phát trực tuyến bị tắt.'**
+  /// **'Hiện không tải xuống được. Hãy khởi động lại ứng dụng rồi thử lại.'**
   String get cdnUnavailable;
 
   /// No description provided for @settingsTitle.
@@ -271,11 +271,11 @@ abstract class AppLocalizations {
   /// **'Toàn bộ nội dung đã được tải về máy.'**
   String get allDownloaded;
 
-  /// No description provided for @downloadOnWifi.
+  /// Shown when the user declines to download all content on mobile data.
   ///
   /// In vi, this message translates to:
-  /// **'Sẽ tải khi có Wi-Fi (mở lại màn hình này).'**
-  String get downloadOnWifi;
+  /// **'Sẽ không tải bằng dữ liệu di động.'**
+  String get mobileDataDeclined;
 
   /// No description provided for @downloadStarted.
   ///
@@ -652,7 +652,7 @@ abstract class AppLocalizations {
   /// No description provided for @introWelcomeBody.
   ///
   /// In vi, this message translates to:
-  /// **'Bài giảng Ký hiệu Việt Nam cho Toán và Tiếng Việt, lớp 1–5 — xem trực tuyến hoặc tải về để học offline.'**
+  /// **'Bài giảng Ký hiệu Việt Nam cho Toán và Tiếng Việt, lớp 1–5, kèm video và phụ đề.'**
   String get introWelcomeBody;
 
   /// No description provided for @introOfflineTitle.
@@ -664,8 +664,26 @@ abstract class AppLocalizations {
   /// No description provided for @introOfflineBody.
   ///
   /// In vi, this message translates to:
-  /// **'Vào Cài đặt → “Tải toàn bộ nội dung” (~2,9 GB) để tải mọi bài học về máy. Sau đó tắt “Kiểm tra cập nhật khi mở ứng dụng” — khi đó app không cần mạng nữa.'**
+  /// **'Vào Cài đặt → “Tải toàn bộ nội dung” (~2,6 GB) để tải mọi bài học về máy. Sau đó tắt “Kiểm tra cập nhật khi mở ứng dụng” — khi đó app không cần mạng nữa.'**
   String get introOfflineBody;
+
+  /// Offline page of the guide in the full app, which bundles every video.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mọi bài học đã có sẵn trong ứng dụng. Bạn không cần tải thêm và cũng không cần mạng.'**
+  String get introFullBody;
+
+  /// No description provided for @introWebTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem trực tuyến'**
+  String get introWebTitle;
+
+  /// Replaces the offline page of the guide on web, which only streams.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bài học phát trực tiếp trên web nên cần có kết nối mạng. Ứng dụng Android và iOS có thể tải bài học về máy để học offline.'**
+  String get introWebBody;
 
   /// No description provided for @introSourceTitle.
   ///

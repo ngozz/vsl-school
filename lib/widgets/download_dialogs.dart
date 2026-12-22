@@ -63,8 +63,8 @@ abstract final class DownloadDialogs {
 
   /// iOS: blocks opening a lesson until its videos are on the device.
   /// Decision → live progress popup (stays on the home screen) → true when
-  /// every entry has a verified local copy. Cancelling cancels the in-flight
-  /// tasks (downloaded copies are kept).
+  /// every entry has a verified local copy. Cancelling stops the downloads it
+  /// started; videos a running batch was fetching anyway stay in that batch.
   static Future<bool> ensureLessonDownloaded(BuildContext context,
       DownloadService dl, List<VideoEntry> entries) async {
     final remaining = [
@@ -77,14 +77,14 @@ abstract final class DownloadDialogs {
     if (!context.mounted) return false;
     if (!await ensureNetworkOk(context, dl, bytes)) return false;
     if (!context.mounted) return false;
-    // Not playable locally: a broken copy is fetched again as well.
-    dl.enqueueAll(remaining, replace: true);
-    // Entries already queued by a running download-all go first.
-    dl.prioritize(remaining.map((e) => e.name));
+    final inBatch = dl.inFlight(remaining.map((e) => e.name));
+    // Ahead of a running download-all, whose own entries move up too.
+    dl.enqueueAll(remaining, urgent: true);
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _LessonProgressDialog(dl: dl, entries: remaining),
+      builder: (_) => _LessonProgressDialog(
+          dl: dl, entries: remaining, inBatch: inBatch),
     );
     return result ?? false;
   }
@@ -196,7 +196,9 @@ abstract final class DownloadDialogs {
   }
 
   /// [Cập nhật]: deletes local copies the CDN no longer has, then replaces
-  /// the changed ones (same network gate as any other download).
+  /// the changed ones (same network gate as any other download). An old copy
+  /// stays playable until its replacement has arrived; one that fails to
+  /// arrive is offered again by the next check.
   static Future<void> _applyUpdate(
       BuildContext context, List<LessonDiff> diffs, int bytes) async {
     final l = context.l10n;
@@ -222,7 +224,8 @@ abstract final class DownloadDialogs {
 
 /// Live progress for the iOS lesson-download gate: X/Y video, MB counters
 /// and a bar. Auto-closes when every entry has a verified local copy;
-/// the Huỷ button cancels in-flight tasks (downloaded copies are kept).
+/// the Huỷ button stops the downloads (finished copies are kept), except
+/// for videos that were part of a running batch before.
 ///
 /// An entry that is neither playable, busy nor queued will not arrive on its
 /// own (404, failed verification, retries exhausted offline): the dialog then
@@ -231,7 +234,11 @@ class _LessonProgressDialog extends StatefulWidget {
   final DownloadService dl;
   final List<VideoEntry> entries;
 
-  const _LessonProgressDialog({required this.dl, required this.entries});
+  /// Those a batch was fetching before the lesson was opened.
+  final Set<String> inBatch;
+
+  const _LessonProgressDialog(
+      {required this.dl, required this.entries, required this.inBatch});
 
   @override
   State<_LessonProgressDialog> createState() => _LessonProgressDialogState();
@@ -250,10 +257,11 @@ class _LessonProgressDialogState extends State<_LessonProgressDialog> {
     });
   }
 
-  /// Stops this lesson's in-flight tasks and closes (copies are kept).
+  /// Stops this lesson's own downloads and closes (copies are kept).
   void _cancel() {
     _closed = true;
-    widget.dl.cancelTasks(widget.entries.map((e) => e.name));
+    widget.dl.releaseLesson(widget.entries.map((e) => e.name),
+        keep: widget.inBatch);
     Navigator.of(context).pop(false);
   }
 
@@ -261,8 +269,8 @@ class _LessonProgressDialogState extends State<_LessonProgressDialog> {
     final dl = widget.dl;
     final bytes = missing.fold(0, (a, e) => a + e.size);
     if (!await DownloadDialogs.ensureNetworkOk(context, dl, bytes)) return;
-    dl.enqueueAll(missing, replace: true);
-    dl.prioritize(missing.map((e) => e.name));
+    if (!mounted) return;
+    dl.enqueueAll(missing, urgent: true);
   }
 
   @override

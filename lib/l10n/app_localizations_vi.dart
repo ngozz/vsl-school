@@ -25,7 +25,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cdnUnavailable =>
-      'CDN không khả dụng — tải/phát trực tuyến bị tắt.';
+      'Hiện không tải xuống được. Hãy khởi động lại ứng dụng rồi thử lại.';
 
   @override
   String get settingsTitle => 'Cài đặt';
@@ -109,7 +109,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get allDownloaded => 'Toàn bộ nội dung đã được tải về máy.';
 
   @override
-  String get downloadOnWifi => 'Sẽ tải khi có Wi-Fi (mở lại màn hình này).';
+  String get mobileDataDeclined => 'Sẽ không tải bằng dữ liệu di động.';
 
   @override
   String downloadStarted(int count) {
@@ -343,14 +343,25 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get introWelcomeBody =>
-      'Bài giảng Ký hiệu Việt Nam cho Toán và Tiếng Việt, lớp 1–5 — xem trực tuyến hoặc tải về để học offline.';
+      'Bài giảng Ký hiệu Việt Nam cho Toán và Tiếng Việt, lớp 1–5, kèm video và phụ đề.';
 
   @override
   String get introOfflineTitle => 'Dùng offline hoàn toàn';
 
   @override
   String get introOfflineBody =>
-      'Vào Cài đặt → “Tải toàn bộ nội dung” (~2,9 GB) để tải mọi bài học về máy. Sau đó tắt “Kiểm tra cập nhật khi mở ứng dụng” — khi đó app không cần mạng nữa.';
+      'Vào Cài đặt → “Tải toàn bộ nội dung” (~2,6 GB) để tải mọi bài học về máy. Sau đó tắt “Kiểm tra cập nhật khi mở ứng dụng” — khi đó app không cần mạng nữa.';
+
+  @override
+  String get introFullBody =>
+      'Mọi bài học đã có sẵn trong ứng dụng. Bạn không cần tải thêm và cũng không cần mạng.';
+
+  @override
+  String get introWebTitle => 'Xem trực tuyến';
+
+  @override
+  String get introWebBody =>
+      'Bài học phát trực tiếp trên web nên cần có kết nối mạng. Ứng dụng Android và iOS có thể tải bài học về máy để học offline.';
 
   @override
   String get introSourceTitle => 'Nguồn dữ liệu';

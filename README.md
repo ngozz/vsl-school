@@ -81,7 +81,7 @@ Vietnamese UI:
 - **Custom player** (`lib/widgets/lesson_video_player.dart`, built on
   `video_player`) — H.264/AAC mp4 playback, SRT captions (Vietnamese, or
   English in the English interface) with a CC toggle, speed menu
-  (0.25×–1.5×), tap-to-show auto-hiding controls, native-style fullscreen
+  (0.5×–1.5×), tap-to-show auto-hiding controls, native-style fullscreen
   with portrait/landscape handling.
 - **English content** — lesson titles, outlines and subtitles in English;
   captions switch with the interface language.

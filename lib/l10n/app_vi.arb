@@ -12,7 +12,7 @@
       "error": { "type": "String" }
     }
   },
-  "cdnUnavailable": "CDN không khả dụng — tải/phát trực tuyến bị tắt.",
+  "cdnUnavailable": "Hiện không tải xuống được. Hãy khởi động lại ứng dụng rồi thử lại.",
 
   "settingsTitle": "Cài đặt",
   "settingsTheme": "Giao diện",
@@ -64,7 +64,10 @@
   "dataCredit": "Nội dung bài học từ “App Khiem Thinh” (qipedc.moet.gov.vn).",
 
   "allDownloaded": "Toàn bộ nội dung đã được tải về máy.",
-  "downloadOnWifi": "Sẽ tải khi có Wi-Fi (mở lại màn hình này).",
+  "mobileDataDeclined": "Sẽ không tải bằng dữ liệu di động.",
+  "@mobileDataDeclined": {
+    "description": "Shown when the user declines to download all content on mobile data."
+  },
   "downloadStarted": "Đã bắt đầu tải {count} video…",
   "@downloadStarted": {
     "placeholders": {
@@ -265,9 +268,18 @@
   },
   "languageSubtitle": "Bạn có thể đổi lại bất cứ lúc nào trong Cài đặt.",
   "introWelcomeTitle": "Chào mừng đến với VSL School",
-  "introWelcomeBody": "Bài giảng Ký hiệu Việt Nam cho Toán và Tiếng Việt, lớp 1–5 — xem trực tuyến hoặc tải về để học offline.",
+  "introWelcomeBody": "Bài giảng Ký hiệu Việt Nam cho Toán và Tiếng Việt, lớp 1–5, kèm video và phụ đề.",
   "introOfflineTitle": "Dùng offline hoàn toàn",
-  "introOfflineBody": "Vào Cài đặt → “Tải toàn bộ nội dung” (~2,9 GB) để tải mọi bài học về máy. Sau đó tắt “Kiểm tra cập nhật khi mở ứng dụng” — khi đó app không cần mạng nữa.",
+  "introOfflineBody": "Vào Cài đặt → “Tải toàn bộ nội dung” (~2,6 GB) để tải mọi bài học về máy. Sau đó tắt “Kiểm tra cập nhật khi mở ứng dụng” — khi đó app không cần mạng nữa.",
+  "introFullBody": "Mọi bài học đã có sẵn trong ứng dụng. Bạn không cần tải thêm và cũng không cần mạng.",
+  "@introFullBody": {
+    "description": "Offline page of the guide in the full app, which bundles every video."
+  },
+  "introWebTitle": "Xem trực tuyến",
+  "introWebBody": "Bài học phát trực tiếp trên web nên cần có kết nối mạng. Ứng dụng Android và iOS có thể tải bài học về máy để học offline.",
+  "@introWebBody": {
+    "description": "Replaces the offline page of the guide on web, which only streams."
+  },
   "introSourceTitle": "Nguồn dữ liệu",
   "introSourceBody": "Nội dung, video và phụ đề từ cổng Ký hiệu Việt Nam quốc gia: “App Khiem Thinh” (qipedc.moet.gov.vn) — Trung tâm Ký hiệu Việt Nam / Bộ Giáo dục và Đào tạo. Ứng dụng dùng làm cá nhân, không phải tác phẩm gốc. Chúc học tốt!",
 

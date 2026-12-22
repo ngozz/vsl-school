@@ -1,6 +1,7 @@
 ﻿import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,17 @@ const _accent = Color(0xFF81C995); // active state colour (always on dark video)
 /// (after that, browsers allow it); a blocked one is recovered (see
 /// [_LessonVideoPlayerState._recover]).
 bool _webPlayUnlocked = false;
+
+/// The CDN ignores Range and always sends the whole file. ExoPlayer copes (it
+/// skips to the position, and keeps what it has played, see [_backBuffer]);
+/// a browser or AVPlayer can only seek a stream once all of it is buffered.
+bool get _streamSeeks =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+/// Android: how much of a stream stays in memory behind the position, so a
+/// replay or a seek back does not download it again. Longer than any video;
+/// the files are at most 23 MB.
+const _backBuffer = Duration(minutes: 10);
 
 /// Paused at the end of the video (the same 50 ms slack as the replay icon).
 bool _atEnd(VideoPlayerValue v) {
@@ -89,6 +101,18 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
   DateTime? _autoPlayedAt;
   bool _recovered = false;
 
+  /// The user is dragging the seek bar: reaching the end does not count yet.
+  bool _scrubbing = false;
+
+  /// The fullscreen route is open; the inline box stays black meanwhile. Two
+  /// views of one player would compete for its single <video> element on web.
+  bool _fullscreen = false;
+
+  /// Web: the player whose <video> element is moving between the inline box
+  /// and fullscreen, which pauses it (see [_keepPlaying]).
+  VideoPlayerController? _moving;
+  Timer? _movingTimer;
+
   /// New key per created surface; also bumped after fullscreen because on web
   /// the recycled platform view can end up with an empty texture.
   Key _surfaceKey = UniqueKey();
@@ -116,14 +140,17 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
   /// The same video was asked for again: play it from the start.
   void _restart() {
     final c = _controller;
+    if (_failed || (c != null && c.value.hasError)) {
+      _load(); // the tapped row is worth another try
+      return;
+    }
     // Still starting: it begins at 0 anyway.
     if (c == null || !c.value.isInitialized) return;
-    // CDN streams ignore Range, so seeking a stream that is not fully
-    // buffered re-downloads from byte 0 — a fresh load is just as cheap.
+    // Where a stream can't seek until it is fully buffered, start it over.
     final v = c.value;
     final buffered = v.buffered.isNotEmpty &&
         v.buffered.last.end >= v.duration - const Duration(milliseconds: 30);
-    if (_isNetwork && !buffered) {
+    if (_isNetwork && !_streamSeeks && !buffered) {
       _load();
       return;
     }
@@ -135,6 +162,7 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
 
   @override
   void dispose() {
+    _movingTimer?.cancel();
     _controller?.removeListener(_onValue);
     _controller?.dispose();
     _view.dispose();
@@ -171,6 +199,8 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
     _hasCaptions = false; // new video: CC stays off until its SRT resolves
     _failed = false;
     _ended = false;
+    _scrubbing = false;
+    _moving = null;
     _autoPlayedAt = null;
     _recovered = recovering;
     if (old != null) {
@@ -208,13 +238,17 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
       VideoSource.network => VideoPlayerController.networkUrl(
           Uri.parse('${CdnConfig.baseUrl}/videos/$name'),
           closedCaptionFile: _loadCaptions(widget.captionAsset),
-          videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+          videoPlayerOptions: VideoPlayerOptions(
+            mixWithOthers: true,
+            backBufferDurationMs: _backBuffer.inMilliseconds, // Android only
+          ),
         ),
     };
     _controller = c;
     c.addListener(_onValue);
     _surfaceKey = UniqueKey();
-    _init = _start(c, autoplay: autoplay);
+    // Errors are shown by the FutureBuilder, which may subscribe a frame later.
+    _init = _start(c, autoplay: autoplay)..ignore();
     _bumpView();
   }
 
@@ -293,7 +327,9 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
       _changed();
     } catch (e) {
       debugPrint('[VIDEO] $asset: $e');
-      if (!stale()) rethrow; // shown as the error view
+      if (stale()) return;
+      _failed = true;
+      rethrow; // shown as the error view
     }
   }
 
@@ -353,7 +389,10 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
       _changed();
       return;
     }
-    final ended = _atEnd(v);
+    if (_moving == c && !v.isPlaying && !_atEnd(v)) {
+      Timer.run(() => _resumeMoved(c)); // not from inside the notification
+    }
+    final ended = _atEnd(v) && !_scrubbing;
     if (ended == _ended) return;
     _ended = ended;
     if (ended && widget.onNext != null && App.settings.autoPlayNext) {
@@ -366,9 +405,38 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
 
   void _next() => widget.onNext?.call();
 
+  void _onScrub(bool active) {
+    if (!mounted) return;
+    _scrubbing = active;
+    if (!active) _onValue(); // it may have ended meanwhile
+  }
+
+  /// Web: the <video> element of [c], which is playing, is about to be moved
+  /// to another view. The browser pauses it for that, so for a moment a pause
+  /// the user did not ask for (see [_onUserToggle]) is undone.
+  void _keepPlaying(VideoPlayerController c) {
+    _moving = c;
+    _movingTimer?.cancel();
+    _movingTimer = Timer(const Duration(milliseconds: 1500), () {
+      _moving = null;
+    });
+  }
+
+  void _resumeMoved(VideoPlayerController c) {
+    if (!mounted || _moving != c) return;
+    if (c.value.isPlaying || _atEnd(c.value)) return;
+    unawaited(_autoPlay(c)
+        .catchError((Object e) => debugPrint('[VIDEO] resume: $e')));
+  }
+
+  /// The user pressed play or pause: that wins over [_keepPlaying].
+  void _onUserToggle() => _moving = null;
+
   void _enterFullscreen() {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
+    if (_fullscreen || c == null || !c.value.isInitialized) return;
+    if (kIsWeb && c.value.isPlaying) _keepPlaying(c);
+    setState(() => _fullscreen = true);
     SystemChrome.setPreferredOrientations(const [
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -376,8 +444,8 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     Navigator.of(context)
         .push(PageRouteBuilder(
-          // Opaque once the fade has finished, so the inline player stops
-          // painting underneath (the fade itself still shows it).
+          // Opaque once the fade has finished, so the lesson screen stops
+          // painting underneath.
           opaque: true,
           transitionDuration: const Duration(milliseconds: 200),
           pageBuilder: (ctx, _, _) => Scaffold(
@@ -403,8 +471,12 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
       final current = _controller;
       // Respect a pause made in fullscreen.
       final resume = current != null && current.value.isPlaying;
-      setState(() => _surfaceKey = UniqueKey()); // fresh surface (web fix)
-      if (resume) {
+      if (kIsWeb && resume) _keepPlaying(current);
+      setState(() {
+        _fullscreen = false;
+        _surfaceKey = UniqueKey(); // fresh surface (web fix)
+      });
+      if (resume && !kIsWeb) {
         unawaited(_autoPlay(current).catchError(
             (Object e) => debugPrint('[VIDEO] resume: $e')));
       }
@@ -417,7 +489,9 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
     return FutureBuilder<void>(
       future: _init,
       builder: (context, snap) {
-        if (snap.hasError || _failed) {
+        // While a new load runs, the snapshot still carries the old error.
+        final done = snap.connectionState == ConnectionState.done;
+        if (_failed || (done && snap.hasError)) {
           return _ErrorView(
             onRetry: _retry,
             // Inline only: its dialogs belong to the lesson screen.
@@ -425,9 +499,7 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
             onExitFullscreen: fullscreen ? onFullscreen : null,
           );
         }
-        if (snap.connectionState != ConnectionState.done ||
-            c == null ||
-            !c.value.isInitialized) {
+        if (!done || c == null || !c.value.isInitialized) {
           return const Center(child: CircularProgressIndicator());
         }
         return _PlayerView(
@@ -439,6 +511,8 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
           isFullscreen: fullscreen,
           onFullscreen: onFullscreen,
           onNext: widget.onNext == null ? null : _next,
+          onScrub: _onScrub,
+          onUserToggle: _onUserToggle,
         );
       },
     );
@@ -452,7 +526,9 @@ class _LessonVideoPlayerState extends State<LessonVideoPlayer> {
         borderRadius: BorderRadius.circular(16),
         child: ColoredBox(
           color: Colors.black,
-          child: _surface(fullscreen: false, onFullscreen: _enterFullscreen),
+          child: _fullscreen
+              ? const SizedBox.expand()
+              : _surface(fullscreen: false, onFullscreen: _enterFullscreen),
         ),
       ),
     );
@@ -552,6 +628,8 @@ class _PlayerView extends StatefulWidget {
   final bool isFullscreen;
   final VoidCallback onFullscreen;
   final VoidCallback? onNext; // null on the last part
+  final ValueChanged<bool> onScrub; // the seek bar is grabbed / let go
+  final VoidCallback onUserToggle; // play or pause pressed
 
   const _PlayerView({
     super.key,
@@ -561,6 +639,8 @@ class _PlayerView extends StatefulWidget {
     required this.isFullscreen,
     required this.onFullscreen,
     this.onNext,
+    required this.onScrub,
+    required this.onUserToggle,
   });
 
   @override
@@ -604,6 +684,8 @@ class _PlayerViewState extends State<_PlayerView> {
           isNetwork: widget.isNetwork,
           isFullscreen: widget.isFullscreen,
           onFullscreen: widget.onFullscreen,
+          onScrub: widget.onScrub,
+          onUserToggle: widget.onUserToggle,
           controlsVisible: _controlsVisible,
         ),
         // Above the controls' tap target, so the button gets its taps.
@@ -832,9 +914,11 @@ class _BarState {
 class _Controls extends StatefulWidget {
   final VideoPlayerController controller;
   final bool hasCaptions;
-  final bool isNetwork; // streamed over http → seek only when fully buffered
+  final bool isNetwork; // streamed over http
   final bool isFullscreen;
   final VoidCallback onFullscreen; // enter, or exit when isFullscreen
+  final ValueChanged<bool> onScrub;
+  final VoidCallback onUserToggle;
   final ValueNotifier<bool> controlsVisible; // captions ride this
 
   const _Controls({
@@ -843,6 +927,8 @@ class _Controls extends StatefulWidget {
     this.isNetwork = false,
     required this.isFullscreen,
     required this.onFullscreen,
+    required this.onScrub,
+    required this.onUserToggle,
     required this.controlsVisible,
   });
 
@@ -853,7 +939,12 @@ class _Controls extends StatefulWidget {
 class _ControlsState extends State<_Controls> {
   Timer? _hideTimer;
   bool _visible = true;
-  final ValueNotifier<double?> _drag = ValueNotifier<double?>(null); // ms while scrubbing
+
+  /// Position (ms) the bar shows while it is dragged, and until the seek that
+  /// follows has landed.
+  final ValueNotifier<double?> _drag = ValueNotifier<double?>(null);
+  int _drags = 0; // counts them, so an old seek can't end a newer drag
+  bool _playingBeforeDrag = false;
   bool _scrubUnlocked = false; // sticky: true once the whole file is buffered
   // Last value pushed to [widget.controlsVisible]; see _publishControlsVisible.
   bool _publishedVisible = true;
@@ -862,8 +953,10 @@ class _ControlsState extends State<_Controls> {
 
   VideoPlayerController get _c => widget.controller;
 
-  /// Seek is locked while streaming and not yet fully buffered.
-  bool get _scrubLocked => widget.isNetwork && !_scrubUnlocked;
+  /// Seek is locked while a stream that can't seek (see [_streamSeeks]) is
+  /// not fully buffered.
+  bool get _scrubLocked =>
+      widget.isNetwork && !_streamSeeks && !_scrubUnlocked;
 
   @override
   void initState() {
@@ -892,15 +985,18 @@ class _ControlsState extends State<_Controls> {
   void dispose() {
     _c.removeListener(_onValue);
     _hideTimer?.cancel();
+    if (_drag.value != null) {
+      // Closed mid-drag (fullscreen left): the end of the video counts again.
+      final onScrub = widget.onScrub;
+      Timer.run(() => onScrub(false));
+    }
     _drag.dispose();
     super.dispose();
   }
 
   _BarState _barState() {
     final v = _c.value;
-    // CDN streams ignore Range (200-only): the player re-downloads from
-    // byte 0 to satisfy a mid-file seek. Lock the scrubber until the whole
-    // small file is buffered — then seeking is free forever.
+    // Once the whole (small) file is buffered, seeking is free for good.
     final durMs = v.duration.inMilliseconds;
     if (durMs > 0 &&
         v.buffered.isNotEmpty &&
@@ -917,7 +1013,38 @@ class _ControlsState extends State<_Controls> {
 
   void _onValue() {
     final next = _barState();
-    if (next != _bar) setState(() => _bar = next);
+    if (next == _bar) return;
+    // Started again without a tap on the bar (outline row, resume).
+    if (next.playing && !_bar.playing) _scheduleHide();
+    setState(() => _bar = next);
+  }
+
+  void _startDrag(double ms) {
+    _drags++;
+    _playingBeforeDrag = _c.value.isPlaying;
+    widget.onScrub(true);
+    setState(() => _drag.value = ms);
+  }
+
+  /// Seeks once, on release: every seek of a stream may cost a download.
+  Future<void> _endDrag(double ms) async {
+    final drag = _drags;
+    final c = _c;
+    _drag.value = ms;
+    // It ran out while the bar was held: play on from the new position.
+    final ranOut = _playingBeforeDrag && _atEnd(c.value);
+    try {
+      await c.seekTo(Duration(milliseconds: ms.round()));
+      if (mounted && drag == _drags && ranOut && !_atEnd(c.value)) {
+        await c.play();
+      }
+    } catch (e) {
+      debugPrint('[VIDEO] seek: $e');
+    }
+    if (!mounted || drag != _drags) return;
+    setState(() => _drag.value = null);
+    widget.onScrub(false);
+    _scheduleHide();
   }
 
   void _scheduleHide() {
@@ -950,6 +1077,7 @@ class _ControlsState extends State<_Controls> {
   Future<void> _togglePlay(bool playing, bool ended) async {
     // A tap: on web, later videos may now start by themselves.
     if (!playing && kIsWeb) _webPlayUnlocked = true;
+    widget.onUserToggle();
     if (ended) {
       if (_scrubLocked) return; // seek back to 0 stays locked until buffered
       await _c.seekTo(Duration.zero);
@@ -1043,21 +1171,9 @@ class _ControlsState extends State<_Controls> {
                     min: 0,
                     max: maxMs,
                     value: posMs,
-                    onChangeStart: scrubLocked
-                        ? null
-                        : (v) => setState(() => _drag.value = v),
-                    onChanged: scrubLocked
-                        ? null
-                        : (v) {
-                            _drag.value = v;
-                            _c.seekTo(Duration(milliseconds: v.round()));
-                          },
-                    onChangeEnd: scrubLocked
-                        ? null
-                        : (_) {
-                            setState(() => _drag.value = null);
-                            _scheduleHide();
-                          },
+                    onChangeStart: scrubLocked ? null : _startDrag,
+                    onChanged: scrubLocked ? null : (v) => _drag.value = v,
+                    onChangeEnd: scrubLocked ? null : _endDrag,
                   );
                 },
               ),

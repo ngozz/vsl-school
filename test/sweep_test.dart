@@ -73,4 +73,65 @@ void main() {
         catalog: const {}, bundled: const {});
     expect(kept, isEmpty);
   });
+
+  group('staging', () {
+    late String staging;
+    setUp(() {
+      staging = '${dir.path}/.staging';
+      Directory(staging).createSync();
+    });
+    void stagedMeta(String name, int size, String sha) =>
+        File('$staging/$name.meta').writeAsStringSync(
+            jsonEncode({'name': name, 'size': size, 'sha256': sha}));
+
+    test('a verified replacement cut short is moved into place', () async {
+      video('A_01', 5);
+      meta('A_01', 5, 'old');
+      File('$staging/A_01.mp4').writeAsBytesSync(List.filled(8, 1));
+      stagedMeta('A_01', 8, 'new');
+      // Killed between the two moves; same size, so only the sidecar tells.
+      video('B_01', 6);
+      meta('B_01', 6, 'old');
+      stagedMeta('B_01', 6, 'new');
+      final kept =
+          await sweepDownloads(dir.path, catalog: const {}, bundled: const {});
+      expect(kept['A_01']!.sha256, 'new');
+      expect(File('${dir.path}/A_01.mp4').lengthSync(), 8);
+      expect(kept['B_01']!.sha256, 'new');
+      expect(Directory(staging).listSync(), isEmpty);
+    });
+
+    test('an unverified file is left to its task', () async {
+      video('A_01', 5);
+      meta('A_01', 5, 'old');
+      File('$staging/A_01.mp4').writeAsBytesSync([1]);
+      final kept =
+          await sweepDownloads(dir.path, catalog: const {}, bundled: const {});
+      expect(kept['A_01']!.sha256, 'old');
+      expect(File('$staging/A_01.mp4').existsSync(), isTrue);
+    });
+
+    test('orphans go, files in flight or of this run stay', () {
+      for (final n in ['old', 'busy', 'fresh']) {
+        File('$staging/$n.mp4').writeAsBytesSync([1]);
+      }
+      for (final n in ['old', 'busy']) {
+        File('$staging/$n.mp4').setLastModifiedSync(DateTime(2025));
+      }
+      clearStagedOrphans(dir.path,
+          keep: (n) => n == 'busy', before: DateTime(2026));
+      expect({
+        for (final f in Directory(staging).listSync()) f.uri.pathSegments.last,
+      }, {'busy.mp4', 'fresh.mp4'});
+    });
+  });
+
+  test('manifestIsOlder compares timestamps only', () {
+    const a = '2026-10-30T06:55:46Z', b = '2026-11-01T00:00:00Z';
+    expect(manifestIsOlder(a, b), isTrue);
+    expect(manifestIsOlder(b, a), isFalse);
+    expect(manifestIsOlder(a, a), isFalse);
+    expect(manifestIsOlder('', a), isFalse);
+    expect(manifestIsOlder(a, ''), isFalse);
+  });
 }

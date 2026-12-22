@@ -59,4 +59,16 @@ void main() {
       expect(UpdateService.computeDiffs({e.name: e}, const {}), isEmpty);
     });
   });
+
+  test('files already on their way are not offered again', () {
+    const a = VideoEntry(name: 'A_01', size: 1, sha256: '');
+    const b = VideoEntry(name: 'A_02', size: 1, sha256: '');
+    final left = UpdateService.withoutInFlight(const [
+      LessonDiff('A', changed: [a, b]),
+      LessonDiff('B', changed: [a]),
+      LessonDiff('C', removed: ['C_01']),
+    ], (n) => n == 'A_01');
+    expect([for (final d in left) d.lesson], ['A', 'C']);
+    expect(left.first.changed, [b]);
+  });
 }
